@@ -2,7 +2,6 @@ import {
   DialogButton,
   GamepadEvent,
   SteamSpinner,
-  useParams,
   TextField,
   Focusable,
   GamepadButton,
@@ -16,6 +15,7 @@ import XTermCSS from "../common/xterm_css";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
 import { IconDialogButton } from "../common/components";
 import { Modifiers, applyModifiers, decodeKeySequence, parseCustomKeys } from "../common/keys";
+import { useTerminalId } from "../common/route";
 
 // Quote font names (e.g. "FantasqueSansM Nerd Font") so they are valid CSS,
 // and always fall back to a monospace font instead of a proportional one.
@@ -35,7 +35,7 @@ const buildFontFamily = (input: string): string => {
 };
 
 const Terminal: VFC = () => {
-  const { id } = useParams() as any;
+  const id = useTerminalId() as string;
   const [loaded, setLoaded] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [title, setTitle] = useState<string | null>(null);

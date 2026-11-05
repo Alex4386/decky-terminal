@@ -9,6 +9,7 @@ import { useState, VFC } from "react";
 import { FaCog, FaPlus, FaTimesCircle } from "react-icons/fa";
 import { call } from "@decky/api";
 import { IconDialogButton } from "./common/components";
+import { navigateToTerminal } from "./common/route";
 
 // interface AddMethodArgs {
 //   left: number;
@@ -90,7 +91,7 @@ const SidePanel: VFC = ({}) => {
               <DialogButton
                 onClick={() => {
                   Router.CloseSideMenus();
-                  Router.Navigate("/terminals/"+terminal.id);
+                  navigateToTerminal(terminal.id);
                 }}
                 style={{
                   whiteSpace: 'nowrap',
