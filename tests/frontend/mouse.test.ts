@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellAt, encodeWheel, isMouseEncoding, wheelArrows, wheelStep } from '../../src/common/mouse.ts';
+import { cellAt, encodeWheel, isMouseEncoding, pixelAt, wheelArrows, wheelStep } from '../../src/common/mouse.ts';
 
 const at = { col: 5, row: 3, x: 41, y: 37, shift: false, alt: false, ctrl: false };
 
@@ -49,4 +49,11 @@ test('cellAt is 1-based and clamped', () => {
   assert.equal(cellAt(799, 800, 80), 80);
   assert.equal(cellAt(900, 800, 80), 80);
   assert.equal(cellAt(-5, 800, 80), 1);
+});
+
+test('pixelAt is 0-based and clamped, like xterm.js SGR-pixel reports', () => {
+  assert.equal(pixelAt(0, 800), 0);
+  assert.equal(pixelAt(40.7, 800), 40);
+  assert.equal(pixelAt(-3, 800), 0);
+  assert.equal(pixelAt(800, 800), 799);
 });

@@ -22,7 +22,7 @@ import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
 import { terminalSize } from "../common/fit";
 import { TerminalIO } from "../common/io";
 import { openTerminalIO } from "../io";
-import { cellAt, encodeWheel, isMouseEncoding, wheelArrows, wheelStep } from "../common/mouse";
+import { cellAt, encodeWheel, isMouseEncoding, pixelAt, wheelArrows, wheelStep } from "../common/mouse";
 
 const Terminal: VFC = () => {
   const id = useTerminalId() as string;
@@ -223,7 +223,7 @@ const Terminal: VFC = () => {
             const report = encodeWheel(encoding, {
               up, shift: ev.shiftKey, alt: ev.altKey, ctrl: ev.ctrlKey,
               col: cellAt(x, rect.width, xterm.cols), row: cellAt(y, rect.height, xterm.rows),
-              x: Math.max(1, Math.round(x) + 1), y: Math.max(1, Math.round(y) + 1),
+              x: pixelAt(x, rect.width), y: pixelAt(y, rect.height),
             });
             if (!report || shellEndedRef.current) return;
             if (report.binary) io.binary(report.data);

@@ -18,7 +18,7 @@ export interface WheelReport {
   up: boolean;
   col: number; // 1-based cell
   row: number;
-  x: number; // 1-based pixel, for SGR_PIXELS
+  x: number; // 0-based pixel (as xterm.js reports it), for SGR_PIXELS
   y: number;
   shift: boolean;
   alt: boolean;
@@ -47,3 +47,7 @@ export const wheelArrows = (up: boolean, applicationCursor: boolean, lines = 3):
 // 1-based cell under a point inside a box of cols x rows cells, clamped to the grid
 export const cellAt = (offset: number, size: number, cells: number): number =>
   Math.min(cells, Math.max(1, Math.floor(offset / (size / cells)) + 1));
+
+// 0-based pixel inside the box, clamped like xterm.js does for SGR_PIXELS reports
+export const pixelAt = (offset: number, size: number): number =>
+  Math.min(Math.max(0, Math.floor(offset)), Math.max(0, Math.floor(size) - 1));
