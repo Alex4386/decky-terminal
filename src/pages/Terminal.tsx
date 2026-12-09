@@ -41,7 +41,10 @@ const Terminal: VFC = () => {
 
   const sendInput = async (input: string) => {
     if (shellEndedRef.current) return;
-    await call<[terminal_id: string, input: string], void>("send_terminal_input", id, input);
+    if (await call<[terminal_id: string, input: string], boolean>("send_terminal_input", id, input)) return;
+    // removed from the side panel while open: the backend sends no terminal_exit then
+    const terminal = await call<[terminal_id: string], Record<string, any> | null>("get_terminal", id);
+    if (terminal === null || terminal.is_completed) markShellExited(terminal?.exitcode);
   };
 
   // Skipping xterm's handling of Ctrl+V lets the browser fire a native paste
