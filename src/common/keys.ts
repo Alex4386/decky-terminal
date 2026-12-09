@@ -84,6 +84,10 @@ export const FUNCTION_KEYS: readonly string[] = [
 
 export const SHIFT_TAB = '\x1b[Z';
 
+// Focus in/out reports (DECSET 1004, vim/tmux) that xterm emits through onData;
+// tapping a soft modifier blurs and refocuses xterm, so these must not consume it
+export const isFocusReport = (data: string): boolean => data === '\x1b[I' || data === '\x1b[O';
+
 // A = up, B = down, C = right, D = left; DECCKM (application cursor mode) uses SS3 instead of CSI
 export const arrowKey = (direction: 'A' | 'B' | 'C' | 'D', applicationCursor: boolean): string =>
   (applicationCursor ? '\x1bO' : '\x1b[') + direction;

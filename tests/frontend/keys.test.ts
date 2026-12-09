@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FUNCTION_KEYS, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isShiftEnter, parseCustomKeys } from '../../src/common/keys.ts';
+import { FUNCTION_KEYS, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isFocusReport, isShiftEnter, parseCustomKeys } from '../../src/common/keys.ts';
 
 const alt = () => ({ ctrl: false, alt: true });
 
@@ -68,4 +68,11 @@ test('isShiftEnter matches only plain Shift+Enter', () => {
   assert.equal(isShiftEnter({ ...key, shiftKey: false }), false);
   assert.equal(isShiftEnter({ ...key, ctrlKey: true }), false);
   assert.equal(isShiftEnter({ ...key, key: 'a' }), false);
+});
+
+test('isFocusReport matches only focus in/out reports', () => {
+  assert.equal(isFocusReport('\x1b[I'), true);
+  assert.equal(isFocusReport('\x1b[O'), true);
+  assert.equal(isFocusReport('\x1bOA'), false);
+  assert.equal(isFocusReport('I'), false);
 });

@@ -14,7 +14,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import XTermCSS from "../common/xterm_css";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
 import { IconDialogButton } from "../common/components";
-import { FUNCTION_KEYS, Modifiers, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isShiftEnter, parseCustomKeys } from "../common/keys";
+import { FUNCTION_KEYS, Modifiers, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isFocusReport, isShiftEnter, parseCustomKeys } from "../common/keys";
 import { useTerminalId } from "../common/route";
 import { Config, withDefaults } from "../common/config";
 import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
@@ -179,10 +179,10 @@ const Terminal: VFC = () => {
       session.disposables.push(xterm.onResize((e) => {
         if (!shellEndedRef.current) setWindowSize(e.rows, e.cols).catch((err) => console.error('resize failed', err));
       }));
-      session.disposables.push(xterm.onData(sendKey));
+      session.disposables.push(xterm.onData((data) => isFocusReport(data) ? sendInput(data) : sendKey(data)));
       // X10 mouse reports are raw bytes, not UTF-8 text
       session.disposables.push(xterm.onBinary((data: string) => {
-        if (!shellEndedRef.current) call<[terminal_id: string, data: string], boolean>("send_terminal_binary", id, data);
+        if (!shellEndedRef.current) call<[terminal_id: string, data: string], boolean>("send_terminal_binary", id, data).catch((e) => console.error('binary input failed', e));
       }));
 
       // xterm allows a single custom key handler, so all overrides live here
