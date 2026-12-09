@@ -4,6 +4,10 @@ import type { CustomKey } from './keys';
 // 'websocket' keeps keystrokes and output out of Decky's logs; 'decky' uses call()/events.
 export const IO_TRANSPORTS = ['websocket', 'decky'] as const;
 export type IoTransport = typeof IO_TRANSPORTS[number];
+export const EXTRA_KEYS_POSITIONS = ['bottom', 'left', 'right'] as const;
+export type ExtraKeysPosition = typeof EXTRA_KEYS_POSITIONS[number];
+export const EXTRA_KEYS_LAYOUTS = ['row', 'grid'] as const;
+export type ExtraKeysLayout = typeof EXTRA_KEYS_LAYOUTS[number];
 
 // Mirrors config.json, read by the backend with config.get(key, default).
 export interface Config {
@@ -18,6 +22,8 @@ export interface Config {
   disable_virtual_keyboard: boolean;
   handheld_mode: boolean;
   extra_keys: boolean;
+  extra_keys_position: ExtraKeysPosition;
+  extra_keys_layout: ExtraKeysLayout;
   custom_keys: CustomKey[];
   disable_ctrl_v_paste: boolean;
   open_terminal_on_create: boolean;
@@ -41,6 +47,8 @@ export const DEFAULT_CONFIG: Config = {
   disable_virtual_keyboard: false,
   handheld_mode: false,
   extra_keys: false,
+  extra_keys_position: 'bottom',
+  extra_keys_layout: 'row',
   custom_keys: [],
   disable_ctrl_v_paste: false,
   open_terminal_on_create: true,
@@ -69,6 +77,8 @@ export const withDefaults = (raw: unknown): Config => {
     if (typeof src[key] === typeof config[key]) config[key] = src[key];
   }
   if (!IO_TRANSPORTS.includes(config.io_transport as IoTransport)) config.io_transport = DEFAULT_CONFIG.io_transport;
+  if (!EXTRA_KEYS_POSITIONS.includes(config.extra_keys_position as ExtraKeysPosition)) config.extra_keys_position = DEFAULT_CONFIG.extra_keys_position;
+  if (!EXTRA_KEYS_LAYOUTS.includes(config.extra_keys_layout as ExtraKeysLayout)) config.extra_keys_layout = DEFAULT_CONFIG.extra_keys_layout;
   config.font_size = parsePositiveInt(src.font_size);
   config.scrollback = parsePositiveInt(src.scrollback) ?? DEFAULT_CONFIG.scrollback;
   // same check as parseCustomKeys() in keys.ts

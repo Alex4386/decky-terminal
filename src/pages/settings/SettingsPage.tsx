@@ -13,7 +13,7 @@ type Row = { label: string; description: string } & (
     | { kind: 'shell'; key: 'default_shell' }
     | { kind: 'text'; key: 'font_family' }
     | { kind: 'number'; key: 'font_size' | 'scrollback' }
-    | { kind: 'transport'; key: 'io_transport' }
+    | { kind: 'select'; key: 'io_transport' | 'extra_keys_position' | 'extra_keys_layout'; options: { label: string; data: string }[] }
 );
 
 const ROWS: Row[] = [
@@ -27,13 +27,25 @@ const ROWS: Row[] = [
     { kind: 'toggle', key: 'disable_virtual_keyboard', label: 'Disable Virtual Keyboard', description: "Use if you don't want virtual keyboard to popup when terminal is clicked or keyboard button is pressed" },
     { kind: 'toggle', key: 'handheld_mode', label: 'Handheld Mode', description: 'Enabling this will pre-allocate the area used by virtual keyboard' },
     { kind: 'toggle', key: 'extra_keys', label: 'Enable Extra keys', description: 'Add a row for arrow keys, Ctrl+C,D,Z, modifiers and custom keys' },
+    { kind: 'select', key: 'extra_keys_position', label: 'Extra Keys Position', description: 'Needs Extra keys. Below the terminal, or a scrollable column beside it that keeps the terminal height', options: [
+        { label: 'Bottom (default)', data: 'bottom' },
+        { label: 'Left', data: 'left' },
+        { label: 'Right', data: 'right' },
+    ] },
+    { kind: 'select', key: 'extra_keys_layout', label: 'Extra Keys Layout', description: 'Needs Extra keys. Grid wraps the keys into rows with Up above Left/Down/Right, or a 2-wide column beside the terminal', options: [
+        { label: 'Single row (default)', data: 'row' },
+        { label: 'Grid', data: 'grid' },
+    ] },
     { kind: 'toggle', key: 'capture_physical_keys', label: 'Capture Physical Keys', description: 'Send arrows, Esc and F-keys of a physical keyboard to the terminal instead of Steam (hold Ctrl for Steam shortcuts)' },
     { kind: 'toggle', key: 'shift_enter_sends_meta_enter', label: 'Shift+Enter Sends Meta+Enter', description: 'Send ESC CR on Shift+Enter, a new line in tools like Claude Code (in bash it switches to vi mode)' },
     { kind: 'toggle', key: 'disable_ctrl_v_paste', label: 'Send Ctrl+V to Terminal', description: 'Send ^V to the terminal instead of pasting (disables Paste button on virtual keyboard)' },
     { kind: 'toggle', key: 'open_terminal_on_create', label: 'Open New Terminals', description: 'Open a terminal right after adding it from the side panel' },
     { kind: 'toggle', key: 'custom_wheel_handling', label: 'Mouse Wheel Handling', description: 'Handle the wheel in the plugin: mouse reports for apps with mouse support, arrow keys in full-screen apps, scrollback otherwise' },
     { kind: 'toggle', key: 'bell_notifications', label: 'Bell Notifications', description: 'Show a notification when a terminal you are not looking at rings the bell' },
-    { kind: 'transport', key: 'io_transport', label: 'Terminal I/O', description: 'Private channel keeps keystrokes and output out of Steam logs; Decky events are the old path, for troubleshooting' },
+    { kind: 'select', key: 'io_transport', label: 'Terminal I/O', description: 'Private channel keeps keystrokes and output out of Steam logs; Decky events are the old path, for troubleshooting', options: [
+        { label: 'Private (default)', data: 'websocket' },
+        { label: 'Decky events', data: 'decky' },
+    ] },
     { kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },
 ];
 
@@ -110,14 +122,11 @@ const SettingsPage: VFC = () => {
                         { label: 'Login shell (default)', data: '' },
                         ...shells.map((n) => ({ label: n, data: n })),
                     ]} />;
-            case 'transport':
+            case 'select':
                 return <Dropdown
-                    selectedOption={config.io_transport}
-                    onChange={(e) => update({ io_transport: e.data })}
-                    rgOptions={[
-                        { label: 'Private (default)', data: 'websocket' },
-                        { label: 'Decky events', data: 'decky' },
-                    ]} />;
+                    selectedOption={config[row.key]}
+                    onChange={(e) => update({ [row.key]: e.data })}
+                    rgOptions={row.options} />;
             case 'text':
                 return <TextField
                     value={config[row.key]}
@@ -138,7 +147,7 @@ const SettingsPage: VFC = () => {
                 <div className={staticClasses.Text}>{row.label}{isExperimental(row) ? " (Experimental)" : ""}</div>
                 <div className={staticClasses.Label}>{row.description}</div>
             </div>
-            <div style={{ minWidth: row.kind === 'shell' || row.kind === 'transport' ? '150px' : '200px' }}>
+            <div style={{ minWidth: row.kind === 'shell' || row.kind === 'select' ? '150px' : '200px' }}>
                 {renderControl(row, config)}
             </div>
         </Focusable>

@@ -12,14 +12,14 @@ import { IDisposable, Terminal as XTermTerminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import XTermCSS from "../common/xterm_css";
-import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
-import { IconDialogButton } from "../common/components";
-import { FUNCTION_KEYS, Modifiers, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isFocusReport, isShiftEnter, parseCustomKeys } from "../common/keys";
+import { FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
+import ExtraKeys from "../common/extra_keys";
+import { Modifiers, applyModifiers, arrowKey, isFocusReport, isShiftEnter } from "../common/keys";
 import { useTerminalId } from "../common/route";
 import { setShownTerminal, clearShownTerminal } from "../common/focus";
-import { Config, withDefaults } from "../common/config";
+import { Config, DEFAULT_CONFIG, withDefaults } from "../common/config";
 import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
-import { terminalSize } from "../common/fit";
+import { extraKeysShown, pagePadding, terminalSize } from "../common/fit";
 import { TerminalIO } from "../common/io";
 import { openTerminalIO } from "../io";
 import { cellAt, encodeWheel, isMouseEncoding, pixelAt, wheelArrows, wheelStep } from "../common/mouse";
@@ -31,7 +31,6 @@ const Terminal: VFC = () => {
   const [title, setTitle] = useState<string | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   const [shellExit, setShellExit] = useState<number | string | null>(null);
-  const [openFunctionRow, setOpenFunctionRow] = useState<boolean>(false);
   const [modifiers, setModifiers] = useState<Modifiers>({ ctrl: false, alt: false });
   // onData handler is attached once, so it reads modifiers through a ref
   const modifiersRef = useRef<Modifiers>(modifiers);
@@ -390,34 +389,16 @@ const Terminal: VFC = () => {
     }
   }
 
-  const getPadding = () => {
-    // fullscreen leaves room for the "Exit fullscreen" button
-    let amount = fullScreen ? 7 : 5;
-    if (!fullScreen) {
-      amount += 6;
-    }
-
-    if (config?.handheld_mode) {
-      const row = 47;
-      const allRows = row * 5;
-      const padding = 3;
-
-      const final = allRows + padding;
-
-      // remove bottom bar padding
-      amount -= 2.5;
-
-      return 'calc('+amount+'em + '+final+'px)';
-    }
-
-    if (!fullScreen) {
-      if (config?.extra_keys) {
-        amount += 3;
-      }
-    }
-
-    return amount+'em';
-  };
+  const layoutConfig = config ?? DEFAULT_CONFIG;
+  const terminalHeight = 'calc(100vh - ' + pagePadding(layoutConfig, fullScreen) + ')';
+  const side = extraKeysShown(layoutConfig, fullScreen) ? layoutConfig.extra_keys_position : null;
+  const extraKeys = config && <ExtraKeys
+    config={config}
+    modifiers={modifiers}
+    sendKey={sendKey}
+    sendArrow={sendArrow}
+    toggleModifier={toggleModifier}
+    height={terminalHeight} />;
 
   const ModifiedTextField = TextField as any;
   return (
@@ -446,78 +427,14 @@ const Terminal: VFC = () => {
           <DialogButton style={{ visibility: 'hidden', zIndex: -10, position: 'absolute' }} onClick={setFocusToTerminal}></DialogButton> :
             <ModifiedTextField ref={fakeInputRef} disabled={config?.disable_virtual_keyboard ?? false} style={{ display: 'none' }} onClick={setFocusToTerminal} />
         }
-        <Focusable onClick={openKeyboard} style={{boxSizing: 'content-box', overflow: 'hidden'}}>
-          <div ref={xtermDiv} style={{ width: '100%', maxWidth: '100vw', margin: 0, background: '#000', padding: 0, height: "calc(100vh - "+getPadding()+")" }}></div>
-        </Focusable>
-
-        {
-          (config?.extra_keys && (!fullScreen || config?.handheld_mode)) && 
-            <Focusable style={{ overflowX: 'scroll', display: 'flex', gap: '1rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem' }}>
-                <IconDialogButton onClick={() => sendKey('\x1b')}>Esc</IconDialogButton>
-                <IconDialogButton onClick={() => sendKey('\t')}>Tab</IconDialogButton>
-                <IconDialogButton onClick={() => sendKey(SHIFT_TAB)}>&#x21e7;Tab</IconDialogButton>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
-                {
-                  openFunctionRow &&
-                      <div style={{ display: 'flex', justifyContent: 'center', gap: '.25rem'}}>
-                      {FUNCTION_KEYS.map((seq, idx) =>
-                        <IconDialogButton key={idx} onClick={() => sendKey(seq)}>F{idx + 1}</IconDialogButton>
-                      )}
-                    </div>
-                }
-
-                {
-                  openFunctionRow ? 
-                  <IconDialogButton onClick={() => setOpenFunctionRow(false)}><FaChevronCircleLeft /></IconDialogButton> :
-                  <IconDialogButton onClick={() => setOpenFunctionRow(true)}>Fn</IconDialogButton>
-
-                }
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
-                <IconDialogButton onClick={() => sendArrow('D')}><FaArrowLeft /></IconDialogButton>
-                <IconDialogButton onClick={() => sendArrow('A')}><FaArrowUp /></IconDialogButton>
-                <IconDialogButton onClick={() => sendArrow('B')}><FaArrowDown /></IconDialogButton>
-                <IconDialogButton onClick={() => sendArrow('C')}><FaArrowRight /></IconDialogButton>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
-                <IconDialogButton onClick={() => sendKey('\x03')}>^C</IconDialogButton>
-                <IconDialogButton onClick={() => sendKey('\x04')}>^D</IconDialogButton>
-                <IconDialogButton onClick={() => sendKey('\x12')}>^R</IconDialogButton>
-                <IconDialogButton onClick={() => sendKey('\x1a')}>^Z</IconDialogButton>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
-                <IconDialogButton
-                  onClick={() => toggleModifier('ctrl')}
-                  style={modifiers.ctrl ? { background: 'white', color: 'black' } : undefined}
-                >Ctrl</IconDialogButton>
-                <IconDialogButton
-                  onClick={() => toggleModifier('alt')}
-                  style={modifiers.alt ? { background: 'white', color: 'black' } : undefined}
-                >Alt</IconDialogButton>
-              </div>
-
-              {
-                parseCustomKeys(config?.custom_keys).length > 0 &&
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
-                    {
-                      parseCustomKeys(config?.custom_keys).map((key, idx) =>
-                        <IconDialogButton
-                          key={idx}
-                          onClick={() => sendKey(decodeKeySequence(key.send))}
-                          style={{ width: 'auto', minWidth: '50px', whiteSpace: 'nowrap' }}
-                        >{key.label}</IconDialogButton>
-                      )
-                    }
-                  </div>
-              }
-            </Focusable>
-        }
+        <div style={{ display: 'flex' }}>
+          {side === 'left' && extraKeys}
+          <Focusable onClick={openKeyboard} style={{boxSizing: 'content-box', overflow: 'hidden', flexGrow: 1, minWidth: 0}}>
+            <div ref={xtermDiv} style={{ width: '100%', maxWidth: '100vw', margin: 0, background: '#000', padding: 0, height: terminalHeight }}></div>
+          </Focusable>
+          {side === 'right' && extraKeys}
+        </div>
+        {side === 'bottom' && extraKeys}
 
         {
           config?.handheld_mode &&
