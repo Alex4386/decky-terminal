@@ -97,4 +97,5 @@ def terminal_env(use_display: bool = False, term: str = "xterm-256color") -> Dic
 
 
 def which(binary: str) -> Optional[str]:
-    return shutil.which(binary, path=SYSTEM_PATH)
+    # the terminal's PATH: SteamOS's root is read-only, so user tools live in ~/.local/bin
+    return shutil.which(binary, path=terminal_env()["PATH"])

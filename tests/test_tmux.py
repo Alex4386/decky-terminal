@@ -147,8 +147,14 @@ class PersistentTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(await wait_for(modes_sent), repr(output_since(tid, start)[-300:]))
         self.assertNotEqual(term.process.pid, first_pid)
-        rc, clients = await self.tmux.run("list-clients", "-t", "=" + self.tmux.session_name(tid))
-        self.assertEqual(len(clients.strip().splitlines()), 1, clients)
+
+        async def one_client():
+            _, clients = await self.tmux.run("list-clients", "-t", "=" + self.tmux.session_name(tid))
+            return len(clients.strip().splitlines()) == 1
+
+        # the old client's hangup reaches the server asynchronously
+        self.assertTrue(await wait_for(one_client))
+        self.assertLessEqual(len(term._tasks), 3)  # sender + at most the old and current waiters
 
     async def test_remove_kills_session(self):
         tid, _ = await self.create()

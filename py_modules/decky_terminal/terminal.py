@@ -179,6 +179,8 @@ class Terminal:
         os.set_blocking(master_fd, False)
         self.master_fd = master_fd
         self._loop.add_reader(master_fd, self._drain_output)
+        # each tmux reattach spawns again: drop finished waiters instead of piling them up
+        self._tasks = [t for t in self._tasks if not t.done()]
         self._tasks.append(asyncio.ensure_future(self._wait_process(self.process)))
 
     async def _reattach(self):
