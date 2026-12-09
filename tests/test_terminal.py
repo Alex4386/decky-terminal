@@ -121,7 +121,7 @@ class ReplayTest(unittest.IsolatedAsyncioTestCase):
         term._handle_output(b"abc\xe2\x9c")  # queued live, ends mid-character
         await term.send_current_buffer()
         term._handle_output(b"\xbb")
-        self.assertEqual("".join(term._pending_out), "abc✻")
+        self.assertEqual("".join(term._outbox["decky"]), "abc✻")
 
 
 @unittest.skipIf(shutil.which("bash") is None, "bash not installed")

@@ -15,6 +15,10 @@ READ_CHUNK = 65536
 READ_BUDGET = 262144
 REPLAY_LIMIT = 262144
 OSC_LIMIT = 4096
+CLOSE_NOT_FOUND = 4404
+
+# outbox key for the Decky event transport (subscribe/unsubscribe)
+DECKY = "decky"
 
 
 class OutputScanner:
@@ -99,7 +103,6 @@ class Terminal:
 
         self.process: Optional[asyncio.subprocess.Process] = None
         self.master_fd: Optional[int] = None
-        self.is_subscribed = False
         self.completed = False
         self.exitcode: Optional[int] = None
 
@@ -107,7 +110,8 @@ class Terminal:
         self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._scanner = OutputScanner()
         self._replay = bytearray()
-        self._pending_out: List[str] = []
+        # receiver (DECKY or a WebSocket) -> output not yet sent to it
+        self._outbox: Dict[object, List[str]] = {}
         self._out_event = asyncio.Event()
         self._write_buffer = bytearray()
         self._writer_active = False
@@ -183,6 +187,14 @@ class Terminal:
                     pass
 
         self._close_pty()
+
+        # tell open views the terminal is gone instead of leaving them reconnecting
+        sockets = [r for r in self._outbox if r is not DECKY]
+        self._outbox.clear()
+        await asyncio.gather(
+            *(asyncio.wait_for(ws.close(code=CLOSE_NOT_FOUND, message=b"terminal closed"), 1) for ws in sockets),
+            return_exceptions=True,
+        )
 
         for task in self._tasks:
             task.cancel()
@@ -279,43 +291,63 @@ class Terminal:
             self._queue_output(text)
 
     def _queue_output(self, text: str):
-        if not self.is_subscribed:
-            return
-        self._pending_out.append(text)
-        self._out_event.set()
+        for pending in self._outbox.values():
+            pending.append(text)
+        if self._outbox:
+            self._out_event.set()
 
     async def _sender(self):
         # single sender keeps output ordered and coalesces bursts
         while True:
             await self._out_event.wait()
             self._out_event.clear()
-            if not self._pending_out:
-                continue
-            data = "".join(self._pending_out)
-            self._pending_out.clear()
-            try:
-                await decky.emit("terminal_output#" + self.id, data)
-            except Exception as e:
-                decky.logger.warning("[terminal][%s] send failed: %s", self.id, e)
+            for receiver in list(self._outbox):
+                # re-read: a replay may have replaced the list during an earlier await
+                pending = self._outbox.get(receiver)
+                if not pending:
+                    continue
+                self._outbox[receiver] = []
+                data = "".join(pending)
+                try:
+                    if receiver is DECKY:
+                        await decky.emit("terminal_output#" + self.id, data)
+                    else:
+                        await receiver.send_str(data)
+                except Exception as e:
+                    decky.logger.warning("[terminal][%s] send failed: %s", self.id, e)
+                    if receiver is not DECKY:
+                        self._outbox.pop(receiver, None)
 
-    # SUBSCRIPTION =========================================
+    # RECEIVERS ============================================
+    # Output goes to private WebSockets (io_server.py) and, for the 'decky'
+    # transport, to Decky events, which Decky logs verbatim.
+    @property
+    def is_subscribed(self) -> bool:
+        return DECKY in self._outbox
+
     def subscribe(self) -> bool:
-        self.is_subscribed = True
+        self._outbox.setdefault(DECKY, [])
         return True
 
     def unsubscribe(self) -> bool:
-        self.is_subscribed = False
-        self._pending_out.clear()
+        self._outbox.pop(DECKY, None)
         return True
 
-    async def send_current_buffer(self):
-        if self._replay:
-            # pending live output is already in the replay; sending both would duplicate it
-            self._pending_out.clear()
-            # a fresh incremental decoder holds back a trailing partial character,
-            # which the live decoder emits once the rest arrives
-            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-            self._queue_output(decoder.decode(bytes(self._replay)))
+    def attach(self, ws) -> None:
+        self._outbox.setdefault(ws, [])
+
+    def detach(self, ws) -> None:
+        self._outbox.pop(ws, None)
+
+    async def send_current_buffer(self, receiver=DECKY):
+        if receiver not in self._outbox or not self._replay:
+            return
+        # a fresh incremental decoder holds back a trailing partial character,
+        # which the live decoder emits once the rest arrives
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        # pending live output is already in the replay; sending both would duplicate it
+        self._outbox[receiver] = [decoder.decode(bytes(self._replay))]
+        self._out_event.set()
 
     # SERIALIZE ============================================
     def serialize(self) -> dict:

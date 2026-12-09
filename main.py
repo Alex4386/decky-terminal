@@ -120,8 +120,12 @@ class Plugin:
     async def set_default_shell(self, shell: str) -> bool:
         return await Plugin.decky_terminal.set_default_shell(shell)
 
+    # private I/O channel (io_server.py): {port, secret}, or None to use Decky events
+    async def get_io_endpoint(self) -> Optional[dict]:
+        return Plugin.decky_terminal.get_io_endpoint()
+
     async def _main(self):
-        pass
+        await Plugin.decky_terminal.setup()
 
     async def _unload(self):
         await Plugin.decky_terminal.unload()

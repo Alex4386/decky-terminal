@@ -21,6 +21,8 @@ jobs:
         with:
           # Decky Loader bundles Python 3.11
           python-version: '3.11'
+      # aiohttp ships with Decky Loader; the WebSocket I/O tests need it
+      - run: pip install aiohttp
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run build

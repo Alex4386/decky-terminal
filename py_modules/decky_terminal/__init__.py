@@ -19,10 +19,28 @@ class DeckyTerminal:
     def __init__(self) -> None:
         self._terminal_sessions: Dict[str, Terminal] = dict()
         self._config_lock = asyncio.Lock()
+        self.io_server = None
 
     # LIFECYCLE =============================================
+    async def setup(self):
+        try:
+            # aiohttp ships with Decky Loader; without it the frontend falls back to Decky events
+            from .io_server import IOServer
+
+            server = IOServer(self.get_terminal)
+            await server.start()
+            self.io_server = server
+        except Exception as e:
+            decky.logger.exception("[terminal][ERROR] I/O server failed to start: %s", e)
+
+    def get_io_endpoint(self) -> Optional[dict]:
+        return self.io_server.endpoint() if self.io_server is not None else None
+
     async def unload(self):
         await self._kill_all_terminals()
+        server, self.io_server = self.io_server, None
+        if server is not None:
+            await server.stop()
 
     # GET_FETCH =============================================
     def is_running(self):

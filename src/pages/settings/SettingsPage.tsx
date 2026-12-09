@@ -13,6 +13,7 @@ type Row = { label: string; description: string } & (
     | { kind: 'shell'; key: 'default_shell' }
     | { kind: 'text'; key: 'font_family' }
     | { kind: 'number'; key: 'font_size' | 'scrollback' }
+    | { kind: 'transport'; key: 'io_transport' }
 );
 
 const ROWS: Row[] = [
@@ -30,6 +31,7 @@ const ROWS: Row[] = [
     { kind: 'toggle', key: 'shift_enter_sends_meta_enter', label: 'Shift+Enter Sends Meta+Enter', description: 'Send ESC CR on Shift+Enter, a new line in tools like Claude Code (in bash it switches to vi mode)' },
     { kind: 'toggle', key: 'disable_ctrl_v_paste', label: 'Send Ctrl+V to Terminal', description: 'Send ^V to the terminal instead of pasting (disables Paste button on virtual keyboard)' },
     { kind: 'toggle', key: 'open_terminal_on_create', label: 'Open New Terminals', description: 'Open a terminal right after adding it from the side panel' },
+    { kind: 'transport', key: 'io_transport', label: 'Terminal I/O', description: 'Private channel keeps keystrokes and output out of Steam logs; Decky events are the old path, for troubleshooting' },
     { kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },
 ];
 
@@ -106,6 +108,14 @@ const SettingsPage: VFC = () => {
                         { label: 'Login shell (default)', data: '' },
                         ...shells.map((n) => ({ label: n, data: n })),
                     ]} />;
+            case 'transport':
+                return <Dropdown
+                    selectedOption={config.io_transport}
+                    onChange={(e) => update({ io_transport: e.data })}
+                    rgOptions={[
+                        { label: 'Private (default)', data: 'websocket' },
+                        { label: 'Decky events', data: 'decky' },
+                    ]} />;
             case 'text':
                 return <TextField
                     value={config[row.key]}
@@ -126,7 +136,7 @@ const SettingsPage: VFC = () => {
                 <div className={staticClasses.Text}>{row.label}{isExperimental(row) ? " (Experimental)" : ""}</div>
                 <div className={staticClasses.Label}>{row.description}</div>
             </div>
-            <div style={{ minWidth: row.kind === 'shell' ? '150px' : '200px' }}>
+            <div style={{ minWidth: row.kind === 'shell' || row.kind === 'transport' ? '150px' : '200px' }}>
                 {renderControl(row, config)}
             </div>
         </Focusable>

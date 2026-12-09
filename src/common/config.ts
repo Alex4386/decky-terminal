@@ -1,6 +1,10 @@
 // type-only: node --test can't resolve the extensionless runtime import
 import type { CustomKey } from './keys';
 
+// 'websocket' keeps keystrokes and output out of Decky's logs; 'decky' uses call()/events.
+export const IO_TRANSPORTS = ['websocket', 'decky'] as const;
+export type IoTransport = typeof IO_TRANSPORTS[number];
+
 // Mirrors config.json, read by the backend with config.get(key, default).
 export interface Config {
   __version__: number;
@@ -20,6 +24,7 @@ export interface Config {
   use_display: boolean;
   shift_enter_sends_meta_enter: boolean;
   capture_physical_keys: boolean;
+  io_transport: IoTransport;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -40,6 +45,7 @@ export const DEFAULT_CONFIG: Config = {
   use_display: false,
   shift_enter_sends_meta_enter: false,
   capture_physical_keys: true,
+  io_transport: 'websocket',
 };
 
 // Shown in the settings "Experimental" section; must default to off.
@@ -58,6 +64,7 @@ export const withDefaults = (raw: unknown): Config => {
   for (const key of Object.keys(DEFAULT_CONFIG)) {
     if (typeof src[key] === typeof config[key]) config[key] = src[key];
   }
+  if (!IO_TRANSPORTS.includes(config.io_transport as IoTransport)) config.io_transport = DEFAULT_CONFIG.io_transport;
   config.font_size = parsePositiveInt(src.font_size);
   config.scrollback = parsePositiveInt(src.scrollback) ?? DEFAULT_CONFIG.scrollback;
   // same check as parseCustomKeys() in keys.ts

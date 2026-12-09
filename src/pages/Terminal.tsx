@@ -19,6 +19,8 @@ import { useTerminalId } from "../common/route";
 import { Config, withDefaults } from "../common/config";
 import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
 import { terminalSize } from "../common/fit";
+import { TerminalIO } from "../common/io";
+import { openTerminalIO } from "../io";
 
 const Terminal: VFC = () => {
   const id = useTerminalId() as string;
@@ -38,11 +40,14 @@ const Terminal: VFC = () => {
   const fitAddonRef = useRef<FitAddon | null>(null);
   const xtermDiv = useRef<HTMLDivElement | null>(null);
   const fakeInputRef = useRef<typeof TextField | null>(null);
+  const ioRef = useRef<TerminalIO | null>(null);
 
-  const sendInput = async (input: string) => {
-    if (shellEndedRef.current) return;
-    if (await call<[terminal_id: string, input: string], boolean>("send_terminal_input", id, input)) return;
-    // removed from the side panel while open: the backend sends no terminal_exit then
+  const sendInput = (input: string) => {
+    if (!shellEndedRef.current) ioRef.current?.input(input);
+  };
+
+  // removed from the side panel while open: the backend sends no terminal_exit then
+  const onTerminalGone = async () => {
     const terminal = await call<[terminal_id: string], Record<string, any> | null>("get_terminal", id);
     if (terminal === null || terminal.is_completed) markShellExited(terminal?.exitcode);
   };
@@ -79,15 +84,6 @@ const Terminal: VFC = () => {
     }, 100);
   };
 
-  const setWindowSize = async (rows: number, cols: number) => {
-    await call<[terminal_id: string, rows: number, cols: number], number>(
-      "change_terminal_window_size",
-      id,
-      rows,
-      cols
-    );
-  };
-
   const fitToScreen = (isFullScreen: boolean, currentConfig: Config) => {
     const xterm = xtermRef.current;
     const res = fitAddonRef.current?.proposeDimensions();
@@ -106,7 +102,7 @@ const Terminal: VFC = () => {
   // One xterm per terminal id. Every await re-checks session.alive, so an
   // unmount or id change mid-connect can't leak listeners or touch a disposed xterm.
   useEffect(() => {
-    const session = { alive: true, subscribed: false, disposables: [] as IDisposable[] };
+    const session = { alive: true, disposables: [] as IDisposable[] };
     const xterm = new XTermTerminal({
       allowProposedApi: true,
       cursorBlink: true,
@@ -174,15 +170,28 @@ const Terminal: VFC = () => {
       if (terminalResult.title) setTitle(terminalResult.title);
       if (terminalResult.is_completed) markShellExited(terminalResult.exitcode);
 
+      const io = openTerminalIO(id, localConfig.io_transport, {
+        onOutput: (data) => xterm.write(data),
+        onGone: () => { onTerminalGone().catch((e) => console.error('get_terminal failed', e)); },
+        onReconnect: () => xterm.reset(),
+      });
+      ioRef.current = io;
+      session.disposables.push({
+        dispose: () => {
+          io.dispose();
+          if (ioRef.current === io) ioRef.current = null;
+        },
+      });
+
       // the backend parses titles from the output itself
       session.disposables.push(xterm.onTitleChange((title: string) => setTitle(title)));
       session.disposables.push(xterm.onResize((e) => {
-        if (!shellEndedRef.current) setWindowSize(e.rows, e.cols).catch((err) => console.error('resize failed', err));
+        if (!shellEndedRef.current) io.resize(e.rows, e.cols);
       }));
       session.disposables.push(xterm.onData((data) => isFocusReport(data) ? sendInput(data) : sendKey(data)));
       // X10 mouse reports are raw bytes, not UTF-8 text
       session.disposables.push(xterm.onBinary((data: string) => {
-        if (!shellEndedRef.current) call<[terminal_id: string, data: string], boolean>("send_terminal_binary", id, data).catch((e) => console.error('binary input failed', e));
+        if (!shellEndedRef.current) io.binary(data);
       }));
 
       // xterm allows a single custom key handler, so all overrides live here
@@ -222,19 +231,9 @@ const Terminal: VFC = () => {
         textarea.addEventListener('blur', capture);
       }
 
-      await setWindowSize(xterm.rows, xterm.cols);
-      if (!session.alive) return;
-
-      listen<[string]>(`terminal_output#${id}`, (data) => xterm.write(data));
-
-      session.subscribed = true;
-      await call<[terminal_id: string], void>("subscribe_terminal", id);
-      // cleanup's unsubscribe may have reached the backend first
-      if (!session.alive) {
-        call<[terminal_id: string], void>("unsubscribe_terminal", id).catch((e) => console.error('unsubscribe error', e));
-        return;
-      }
-      await call<[terminal_id: string], void>("send_terminal_buffer", id);
+      // the size goes out before the screen replay, so the replay is drawn at this size
+      io.resize(xterm.rows, xterm.cols);
+      await io.connect();
       if (!session.alive) return;
 
       xterm.focus();
@@ -256,10 +255,6 @@ const Terminal: VFC = () => {
     return () => {
       session.alive = false;
       session.disposables.forEach((d) => d.dispose());
-      if (session.subscribed) {
-        call<[terminal_id: string], void>("unsubscribe_terminal", id)
-          .catch((e) => console.error('unsubscribe error', e));
-      }
       xterm.dispose();
       if (xtermRef.current === xterm) {
         xtermRef.current = null;
