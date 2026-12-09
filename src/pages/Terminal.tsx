@@ -464,6 +464,7 @@ const Terminal: VFC = () => {
     };
   }, [id]);
 
+  const refocusAfterOsk = config?.refocus_after_osk ?? DEFAULT_CONFIG.refocus_after_osk;
   // The on-screen keyboard closing hands focus back to xterm while captured
   useEffect(() => {
     const visibility = keyboardManager?.IsShowingVirtualKeyboard;
@@ -475,7 +476,7 @@ const Terminal: VFC = () => {
       keyboardVisibleRef.current = Boolean(visible);
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
-      if (wasVisible && !visible) {
+      if (wasVisible && !visible && refocusAfterOsk) {
         frame = requestAnimationFrame(() => {
           frame = undefined;
           if (capturedRef.current && !keyboardVisibleRef.current && isPageActive()) xtermRef.current?.focus();
@@ -486,7 +487,7 @@ const Terminal: VFC = () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       subscription?.Unsubscribe?.();
     };
-  }, [keyboardManager, id]);
+  }, [keyboardManager, id, refocusAfterOsk]);
 
   // Refit after React applied the padding for the current config/fullscreen state.
   useEffect(() => {

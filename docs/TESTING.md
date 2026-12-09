@@ -130,10 +130,12 @@ tick them.
 - [ ] Open a terminal id that no longer exists: a dim "not found" message, no redirect loop.
 - [ ] Fullscreen: enter and exit with the button; the terminal refits (no cut-off or blank columns/rows), does not reconnect, and the "Exit fullscreen" button doesn't overlap the terminal (7em padding).
 - [ ] On-screen keyboard (OSK): the keyboard button and tapping the terminal open it; typing, Enter and Backspace work; the terminal gets focus back when it closes.
+- [ ] `refocus_after_osk` with `capture_input` on: closing the OSK gives input back to the terminal (keep typing on a physical keyboard); with `refocus_after_osk` off it doesn't, until you tap the terminal.
 - [ ] `handheld_mode`: the area under the terminal is reserved; the OSK doesn't cover the prompt.
 - [ ] `disable_virtual_keyboard`: tapping the terminal or the keyboard button doesn't open the OSK.
 - [ ] Reload the plugin (or update it) with a terminal open: the page shows "Shell exited" and does not loop reconnecting; shells were stopped (no orphaned shells in `ps`).
 - [ ] Sleep and resume the Deck with a terminal open: it keeps working; the screen is not drawn twice.
+- [ ] Settings page: sections Shell, Appearance, Input, Extra Keys, Behavior, Privacy, Experimental in that order, each with a subtitle; fork options show "From <name>'s fork".
 - [ ] Settings > Reset to defaults: asks for confirmation, then every row shows its default.
 
 ### Regression: #9 font, #11 modifiers, #20 paste, #24 route
@@ -143,11 +145,12 @@ tick them.
 - [ ] #20: the OSK Paste button / Ctrl+V pastes the clipboard. With `disable_ctrl_v_paste` on, Ctrl+V sends `^V` instead (check with `cat -v`).
 - [ ] #24: opening a terminal from the side panel and from a bell toast lands on the right terminal on the current Steam client (no TypeError in the console).
 
-### Login shell and environment (`default_shell`, `login_shell`, `use_display`)
+### Login shell and environment (`default_shell`, `login_shell`, `clean_environment`, `use_display`)
 
 - [ ] `default_shell` "Login shell (default)": the user's passwd shell starts; picking another shell from the list uses it for new terminals.
 - [ ] `login_shell` on: `~/.bash_profile` / `~/.profile` is loaded (`shopt -q login_shell && echo login`). Off: it isn't.
 - [ ] `env` shows a clean environment (HOME, USER, SHELL, PATH with `~/.local/bin`) and no Decky service variables. Note anything users may miss.
+- [ ] `clean_environment` off, new terminal: `env` shows Decky's service variables (no `LD_LIBRARY_PATH`), `TERM=xterm-256color`, starts in `$HOME`; `use_display` and `persistent_sessions` (tmux) still work. On again: back to the clean environment.
 - [ ] `use_display` (experimental): `echo $DISPLAY` is set and a simple GUI app can start; off: `DISPLAY` is unset.
 
 ### Fonts and display (`font_family`, `font_size`, `scrollback`, `unicode11_widths`)
@@ -156,8 +159,10 @@ tick them.
 - [ ] `scrollback`: with 100, `seq 1000` keeps about 100 lines of history; clearing the field falls back to 5000.
 - [ ] `unicode11_widths`: emoji and wide symbols in a prompt or TUI don't misalign the cursor.
 
-### Extra keys (`extra_keys`, `extra_keys_position`, `extra_keys_layout`, `custom_keys`)
+### Extra keys (`extra_keys`, `extra_keys_position`, `extra_keys_layout`, `extra_keys_tab`, `extra_keys_nano`, `custom_keys`)
 
+- [ ] `extra_keys_tab` off: Tab and Shift+Tab are gone, Esc stays; on (default): both back.
+- [ ] `extra_keys_nano` on: ^O and ^X appear after ^Z; in nano they save and exit; soft Alt then ^X sends `\e^X` and releases (check with `cat -v`).
 - [ ] Defaults (`bottom`/`row`): the page looks the same as 0.5.x.
 - [ ] F1-F4 work in `mc`/`htop`/nano help; F5-F12 unchanged.
 - [ ] Arrows work in the shell and in vim/less/htop (application cursor mode).

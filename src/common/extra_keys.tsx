@@ -45,8 +45,8 @@ const ExtraKeys: VFC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleMo
     <Focusable style={container}>
       <div style={group}>
         <IconDialogButton onClick={() => sendKey('\x1b')}>Esc</IconDialogButton>
-        <IconDialogButton onClick={() => sendKey('\t')}>Tab</IconDialogButton>
-        <IconDialogButton onClick={() => sendKey(SHIFT_TAB)}>&#x21e7;Tab</IconDialogButton>
+        {config.extra_keys_tab && <IconDialogButton onClick={() => sendKey('\t')}>Tab</IconDialogButton>}
+        {config.extra_keys_tab && <IconDialogButton onClick={() => sendKey(SHIFT_TAB)}>&#x21e7;Tab</IconDialogButton>}
       </div>
 
       <div style={group}>
@@ -77,6 +77,8 @@ const ExtraKeys: VFC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleMo
         <IconDialogButton onClick={() => sendKey('\x04')}>^D</IconDialogButton>
         <IconDialogButton onClick={() => sendKey('\x12')}>^R</IconDialogButton>
         <IconDialogButton onClick={() => sendKey('\x1a')}>^Z</IconDialogButton>
+        {config.extra_keys_nano && <IconDialogButton onClick={() => sendKey('\x0f')}>^O</IconDialogButton>}
+        {config.extra_keys_nano && <IconDialogButton onClick={() => sendKey('\x18')}>^X</IconDialogButton>}
       </div>
 
       <div style={group}>

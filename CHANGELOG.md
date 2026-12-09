@@ -25,7 +25,8 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Bell notifications for terminals you aren't looking at; clicking one opens the terminal (`bell_notifications`).
 - Mouse wheel: mouse reports, arrow keys in full-screen apps, or scrollback (`custom_wheel_handling`).
 - Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
-- Settings page rebuilt from one list of rows, with an Experimental section and "Reset to defaults".
+- Settings page rebuilt from one list of rows, grouped into sections with a subtitle each (Shell, Appearance, Input, Extra Keys, Behavior, Privacy, Experimental), a note on options that came from a community fork, and "Reset to defaults".
+- Fork features that were hard-coded can now be turned off: clean environment (`clean_environment`), Tab/Shift+Tab soft keys (`extra_keys_tab`), refocus after the on-screen keyboard closes (`refocus_after_osk`). Nano ^O/^X soft keys are opt-in (`extra_keys_nano`).
 - Experimental: captured terminal input and A/B keys (`capture_input`, `gamepad_ab_keys`), persistent tmux sessions (`persistent_sessions`, needs tmux).
 
 ### Backend
@@ -42,7 +43,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 
 ### Breaking and behaviour changes
 
-- **Clean login environment:** shells start with an environment built from your user account instead of inheriting Decky's service environment. Variables you got from the service are gone; set them in your shell profile.
+- **Clean login environment:** shells start with an environment built from your user account instead of inheriting Decky's service environment. Variables you got from the service are gone; set them in your shell profile, or turn off `clean_environment` for the old behaviour.
 - **Login shell:** known shells start with `-l`, so profile files are loaded. Turn off `login_shell` for the old behaviour.
 - **WebSocket transport by default:** set `io_transport` to `decky` to go back to Decky events (falls back automatically if the socket can't open).
 - Resize no longer types an escape sequence into the shell.
@@ -57,6 +58,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 Ideas and code were ported from community forks:
 
 - **mweitl**: event-driven pty backend, clean login environment, private WebSocket I/O, tmux persistent sessions, physical key capture, Tab/Shift+Tab keys, mouse wheel handling, bell, build-zip script.
-- **vrgimael**: captured terminal input, A/B gamepad keys, key-to-sequence mapping, Steam router lookup.
+- **vrgimael**: captured terminal input, A/B gamepad keys, key-to-sequence mapping, Steam router lookup, refocus after the on-screen keyboard.
+- **Efreak**: ^O/^X soft keys for nano.
 - **honjow**: tag-driven GitHub release workflow.
 - **Efreak**: nano-friendly control keys (^O/^X), now possible with custom keys and the one-shot Ctrl.

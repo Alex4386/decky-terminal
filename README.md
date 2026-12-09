@@ -35,36 +35,85 @@ Here are some use cases that you can do with Decky Terminal:
 * Experimental: persistent tmux sessions, captured input with A/B keys, a [terminal API](./docs/API.md) for other plugins
 
 ## Configuration
-Everything is set from the plugin's Settings page and stored in `config.json` in the plugin's Decky settings directory (`~/homebrew/settings/<plugin folder>/config.json`). Experimental settings are off by default and listed in their own section. "Reset to defaults" at the bottom of Settings restores this table.
+Everything is set from the plugin's Settings page and stored in `config.json` in the plugin's Decky settings directory (`~/homebrew/settings/<plugin folder>/config.json`). Settings are grouped into the sections below, in the same order as the Settings page. Experimental settings are off by default. "Reset to defaults" at the bottom of Settings restores this table.
+
+### Shell
+How new terminals start.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `__version__` | number | `1` | no | Config format version (internal) |
 | `default_shell` | string | `""` | no | Shell for new terminals; `""` uses your login shell |
 | `login_shell` | boolean | `true` | no | Start known shells with `-l` so profile files are loaded |
+| `clean_environment` | boolean | `true` | no | Build the shell environment from your user account; `false` inherits Decky's service environment like 0.5.x |
+
+### Appearance
+Font and screen.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
 | `font_family` | string | `""` | no | Comma-separated font list; `""` uses Hack, DejaVu Sans Mono, Noto Sans Mono |
 | `font_size` | number \| null | `null` | no | Font size in px; `null` uses the xterm default |
 | `scrollback` | number | `5000` | no | Lines kept above the screen |
 | `unicode11_widths` | boolean | `true` | no | Unicode 11 widths for emoji and wide symbols, so prompts and TUIs stay aligned |
+
+### Input
+Keyboard, controller and mouse.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
 | `use_dpad` | boolean | `false` | no | D-pad sends arrow keys |
 | `disable_virtual_keyboard` | boolean | `false` | no | Don't pop up the on-screen keyboard on tap or the keyboard button |
+| `capture_physical_keys` | boolean | `true` | no | Physical arrows, Esc and F-keys go to the terminal instead of Steam |
+| `shift_enter_sends_meta_enter` | boolean | `false` | no | Shift+Enter sends ESC CR (a new line in Claude Code; vi mode in bash) |
+| `disable_ctrl_v_paste` | boolean | `false` | no | Send `^V` to the terminal instead of pasting (#20) |
+| `custom_wheel_handling` | boolean | `true` | no | Wheel sends mouse reports, arrow keys in full-screen apps, or scrolls the scrollback |
+| `refocus_after_osk` | boolean | `true` | no | Give captured input back to the terminal when the on-screen keyboard closes |
+
+### Extra Keys
+On-screen soft keys.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
 | `handheld_mode` | boolean | `false` | no | Reserve the area the on-screen keyboard covers |
 | `extra_keys` | boolean | `false` | no | Show the extra keys (Esc, Tab, arrows, Ctrl/Alt, F-keys, custom keys) |
 | `extra_keys_position` | `bottom` \| `left` \| `right` | `bottom` | no | Extra keys below the terminal or in a scrollable column beside it (#13) |
 | `extra_keys_layout` | `row` \| `grid` | `row` | no | One row, or a wrapped grid with inverted-T arrows (#12) |
+| `extra_keys_tab` | boolean | `true` | no | Show the Tab and Shift+Tab extra keys |
+| `extra_keys_nano` | boolean | `false` | no | Show ^O and ^X extra keys (save and exit in nano) |
 | `custom_keys` | list | `[]` | no | Your own extra keys (`label`, `send`), edited on the Extra Keys page |
-| `disable_ctrl_v_paste` | boolean | `false` | no | Send `^V` to the terminal instead of pasting (#20) |
+
+### Behavior
+Panel and notifications.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
 | `open_terminal_on_create` | boolean | `true` | no | Open a terminal right after adding it in the side panel |
-| `use_display` | boolean | `false` | yes | Set `DISPLAY` so GUI applications can start |
-| `shift_enter_sends_meta_enter` | boolean | `false` | no | Shift+Enter sends ESC CR (a new line in Claude Code; vi mode in bash) |
-| `capture_physical_keys` | boolean | `true` | no | Physical arrows, Esc and F-keys go to the terminal instead of Steam |
-| `io_transport` | `websocket` \| `decky` | `websocket` | no | Private local WebSocket for terminal I/O, or the old Decky events path |
 | `bell_notifications` | boolean | `true` | no | Toast when a terminal you aren't looking at rings the bell |
-| `custom_wheel_handling` | boolean | `true` | no | Wheel sends mouse reports, arrow keys in full-screen apps, or scrolls the scrollback |
+
+### Privacy
+Where terminal data goes.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
+| `io_transport` | `websocket` \| `decky` | `websocket` | no | Private local WebSocket for terminal I/O, or the old Decky events path |
+
+### Experimental
+Off by default; may change or break on Steam updates.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
+| `use_display` | boolean | `false` | yes | Set `DISPLAY` so GUI applications can start |
 | `capture_input` | boolean | `false` | yes | Keep arrows, Tab, Esc and Enter in the terminal instead of moving Steam focus |
 | `gamepad_ab_keys` | boolean | `false` | yes | While input is captured, A sends Enter and B sends Esc (hold B to release) |
 | `persistent_sessions` | boolean | `false` | yes | New terminals run in tmux and survive page closes and plugin restarts (needs tmux) |
 | `external_api` | boolean | `false` | yes | Let other plugins and scripts show their own pty through a local socket ([docs/API.md](./docs/API.md)) |
+
+### Internal
+Not shown in Settings.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
+| `__version__` | number | `1` | no | Config format version (internal) |
 
 ## Documentation
 * [CHANGELOG.md](./CHANGELOG.md): what changed in each release

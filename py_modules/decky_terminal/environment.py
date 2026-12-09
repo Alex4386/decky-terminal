@@ -96,6 +96,18 @@ def terminal_env(use_display: bool = False, term: str = "xterm-256color") -> Dic
     return env
 
 
+def legacy_env(use_display: bool = False) -> Dict[str, str]:
+    """0.5.x behaviour (clean_environment off): Decky's service environment as is."""
+    env = dict(os.environ)
+    # unsupported since decky-loader v3.1.10
+    env.pop("LD_LIBRARY_PATH", None)
+    env["TERM"] = "xterm-256color"
+    env["XDG_RUNTIME_DIR"] = f"/run/user/{os.getuid()}"
+    if use_display:
+        env["DISPLAY"] = ":0"
+    return env
+
+
 def which(binary: str) -> Optional[str]:
     # the terminal's PATH: SteamOS's root is read-only, so user tools live in ~/.local/bin
     return shutil.which(binary, path=terminal_env()["PATH"])

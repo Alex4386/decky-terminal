@@ -239,11 +239,14 @@ class DeckyTerminal:
 
     async def _make_terminal(self, terminal_id: str, command: List[str], tmux: Optional[Tmux], title: str = "") -> Terminal:
         config = await self.get_config()
+        clean = config.get("clean_environment", True) is not False
+        use_display = config.get("use_display") is True
+        env = environment.terminal_env(use_display=use_display) if clean else environment.legacy_env(use_display)
         return Terminal(
             terminal_id,
             command,
-            env=environment.terminal_env(use_display=config.get("use_display") is True),
-            cwd=environment.home_dir(),
+            env=env,
+            cwd=environment.home_dir() if clean else os.environ.get("HOME", "/"),
             tmux=tmux,
             title=title or phoneticize(terminal_id[0:4]),
             on_bell=self._on_bell,

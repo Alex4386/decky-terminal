@@ -51,6 +51,20 @@ class LoginEnvTest(unittest.TestCase):
         self.assertEqual(env["HOME"], environment.home_dir())
         self.assertNotIn("DISPLAY", environment.terminal_env())
 
+    def test_legacy_env(self):
+        os.environ["LD_LIBRARY_PATH"] = "/leftover"
+        os.environ["DECKY_TEST_SERVICE_VAR"] = "kept"
+        try:
+            env = environment.legacy_env(use_display=True)
+        finally:
+            del os.environ["LD_LIBRARY_PATH"], os.environ["DECKY_TEST_SERVICE_VAR"]
+        self.assertNotIn("LD_LIBRARY_PATH", env)
+        self.assertEqual(env["DECKY_TEST_SERVICE_VAR"], "kept")
+        self.assertEqual(env["TERM"], "xterm-256color")
+        self.assertEqual(env["XDG_RUNTIME_DIR"], "/run/user/%d" % os.getuid())
+        self.assertEqual(env["DISPLAY"], ":0")
+        self.assertNotIn("DISPLAY", environment.legacy_env())
+
     def test_shell_command(self):
         self.assertEqual(DeckyTerminal._shell_command("/bin/bash"), ["/bin/bash", "-l"])
         self.assertEqual(DeckyTerminal._shell_command("/bin/bash", login=False), ["/bin/bash"])
@@ -84,6 +98,19 @@ class LifecycleTest(unittest.IsolatedAsyncioTestCase):
         for t in terminals:
             self.assertIsNone(t.master_fd)
             self.assertIsNotNone(t.process.returncode)
+
+    async def test_clean_environment_off_inherits_service_env(self):
+        os.environ["DECKY_TEST_SERVICE_VAR"] = "kept"
+        try:
+            clean = await self.dt._make_terminal("c1ea", ["/bin/sh"], None)
+            await self.dt.append_config({"clean_environment": False})
+            legacy = await self.dt._make_terminal("1e6a", ["/bin/sh"], None)
+        finally:
+            del os.environ["DECKY_TEST_SERVICE_VAR"]
+        self.assertNotIn("DECKY_TEST_SERVICE_VAR", clean.env)
+        self.assertEqual(clean.cwd, environment.home_dir())
+        self.assertEqual(legacy.env["DECKY_TEST_SERVICE_VAR"], "kept")
+        self.assertEqual(legacy.cwd, os.environ.get("HOME", "/"))
 
     async def test_bell_emits_only_the_id_unless_disabled(self):
         term = Terminal("t-bell", ["/bin/true"], env={}, cwd="/")

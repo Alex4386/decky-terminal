@@ -14,6 +14,7 @@ export interface Config {
   __version__: number;
   default_shell: string; // "" = backend picks the login shell
   login_shell: boolean;
+  clean_environment: boolean;
   font_family: string;
   font_size: number | null; // null = xterm default
   scrollback: number;
@@ -24,6 +25,8 @@ export interface Config {
   extra_keys: boolean;
   extra_keys_position: ExtraKeysPosition;
   extra_keys_layout: ExtraKeysLayout;
+  extra_keys_tab: boolean;
+  extra_keys_nano: boolean;
   custom_keys: CustomKey[];
   disable_ctrl_v_paste: boolean;
   open_terminal_on_create: boolean;
@@ -33,6 +36,7 @@ export interface Config {
   io_transport: IoTransport;
   bell_notifications: boolean;
   custom_wheel_handling: boolean;
+  refocus_after_osk: boolean;
   capture_input: boolean;
   gamepad_ab_keys: boolean;
   persistent_sessions: boolean;
@@ -43,6 +47,7 @@ export const DEFAULT_CONFIG: Config = {
   __version__: 1,
   default_shell: '',
   login_shell: true,
+  clean_environment: true,
   font_family: '',
   font_size: null,
   scrollback: 5000,
@@ -53,6 +58,8 @@ export const DEFAULT_CONFIG: Config = {
   extra_keys: false,
   extra_keys_position: 'bottom',
   extra_keys_layout: 'row',
+  extra_keys_tab: true,
+  extra_keys_nano: false,
   custom_keys: [],
   disable_ctrl_v_paste: false,
   open_terminal_on_create: true,
@@ -62,6 +69,7 @@ export const DEFAULT_CONFIG: Config = {
   io_transport: 'websocket',
   bell_notifications: true,
   custom_wheel_handling: true,
+  refocus_after_osk: true,
   capture_input: false,
   gamepad_ab_keys: false,
   persistent_sessions: false,
