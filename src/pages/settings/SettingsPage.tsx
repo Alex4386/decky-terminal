@@ -26,6 +26,8 @@ const ROWS: Row[] = [
     { kind: 'toggle', key: 'disable_virtual_keyboard', label: 'Disable Virtual Keyboard', description: "Use if you don't want virtual keyboard to popup when terminal is clicked or keyboard button is pressed" },
     { kind: 'toggle', key: 'handheld_mode', label: 'Handheld Mode', description: 'Enabling this will pre-allocate the area used by virtual keyboard' },
     { kind: 'toggle', key: 'extra_keys', label: 'Enable Extra keys', description: 'Add a row for arrow keys, Ctrl+C,D,Z, modifiers and custom keys' },
+    { kind: 'toggle', key: 'capture_physical_keys', label: 'Capture Physical Keys', description: 'Send arrows, Esc and F-keys of a physical keyboard to the terminal instead of Steam (hold Ctrl for Steam shortcuts)' },
+    { kind: 'toggle', key: 'shift_enter_sends_meta_enter', label: 'Shift+Enter Sends Meta+Enter', description: 'Send ESC CR on Shift+Enter, a new line in tools like Claude Code (in bash it switches to vi mode)' },
     { kind: 'toggle', key: 'disable_ctrl_v_paste', label: 'Send Ctrl+V to Terminal', description: 'Send ^V to the terminal instead of pasting (disables Paste button on virtual keyboard)' },
     { kind: 'toggle', key: 'open_terminal_on_create', label: 'Open New Terminals', description: 'Open a terminal right after adding it from the side panel' },
     { kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },

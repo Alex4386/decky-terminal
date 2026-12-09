@@ -54,6 +54,17 @@ class Plugin:
         except:
             return False
 
+    # xterm's onBinary data (X10 mouse reports): one char per byte
+    async def send_terminal_binary(self, terminal_id: str, data: str) -> bool:
+        try:
+            terminal = Plugin.decky_terminal.get_terminal(terminal_id)
+            if terminal is not None:
+                await terminal.send_bytes(data.encode("latin-1"))
+                return True
+            return False
+        except:
+            return False
+
     async def send_terminal_buffer(self, terminal_id: str) -> bool:
         decky.logger.info("[terminal][INFO][%s] Received request to send terminal buffer.", terminal_id)
         try:

@@ -14,7 +14,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import XTermCSS from "../common/xterm_css";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
 import { IconDialogButton } from "../common/components";
-import { Modifiers, applyModifiers, decodeKeySequence, parseCustomKeys } from "../common/keys";
+import { FUNCTION_KEYS, Modifiers, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isShiftEnter, parseCustomKeys } from "../common/keys";
 import { useTerminalId } from "../common/route";
 import { Config, withDefaults } from "../common/config";
 import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
@@ -46,6 +46,16 @@ const Terminal: VFC = () => {
     const terminal = await call<[terminal_id: string], Record<string, any> | null>("get_terminal", id);
     if (terminal === null || terminal.is_completed) markShellExited(terminal?.exitcode);
   };
+
+  // Soft keys and typed input share the one-shot Ctrl/Alt modifiers
+  const sendKey = (data: string) => {
+    const current = modifiersRef.current;
+    if (current.ctrl || current.alt) updateModifiers({ ctrl: false, alt: false });
+    sendInput(applyModifiers(data, current));
+  };
+
+  const sendArrow = (direction: 'A' | 'B' | 'C' | 'D') =>
+    sendKey(arrowKey(direction, xtermRef.current?.modes.applicationCursorKeysMode ?? false));
 
   // Skipping xterm's handling of Ctrl+V lets the browser fire a native paste
   // event, which xterm handles itself. If that never arrives (e.g. a synthesized
@@ -169,24 +179,23 @@ const Terminal: VFC = () => {
       session.disposables.push(xterm.onResize((e) => {
         if (!shellEndedRef.current) setWindowSize(e.rows, e.cols).catch((err) => console.error('resize failed', err));
       }));
-      session.disposables.push(xterm.onData((data: string) => {
-        const current = modifiersRef.current;
-        if (current.ctrl || current.alt) {
-          // modifiers are one-shot: release them after the next input
-          updateModifiers({ ctrl: false, alt: false });
-          sendInput(applyModifiers(data, current));
-          return;
-        }
-
-        sendInput(data);
+      session.disposables.push(xterm.onData(sendKey));
+      // X10 mouse reports are raw bytes, not UTF-8 text
+      session.disposables.push(xterm.onBinary((data: string) => {
+        if (!shellEndedRef.current) call<[terminal_id: string, data: string], boolean>("send_terminal_binary", id, data);
       }));
 
-      // Steam's on-screen keyboard "Paste" button sends Ctrl+V,
-      // which xterm.js would otherwise swallow and send as ^V (0x16).
+      // xterm allows a single custom key handler, so all overrides live here
       xterm.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-        if (localConfig.disable_ctrl_v_paste) return true;
+        if (localConfig.shift_enter_sends_meta_enter && isShiftEnter(e)) {
+          if (e.type === 'keydown') sendInput('\x1b\r');
+          e.preventDefault();
+          return false;
+        }
 
-        if (e.type === 'keydown' && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'v') {
+        // Steam's on-screen keyboard "Paste" button sends Ctrl+V,
+        // which xterm.js would otherwise swallow and send as ^V (0x16).
+        if (!localConfig.disable_ctrl_v_paste && e.type === 'keydown' && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'v') {
           pasteFromClipboard(xterm);
           return false;
         }
@@ -194,6 +203,24 @@ const Terminal: VFC = () => {
         return true;
       });
       session.disposables.push({ dispose: () => xterm.attachCustomKeyEventHandler(() => true) });
+
+      const textarea = xterm.textarea;
+      if (localConfig.capture_physical_keys && xterm.element && textarea) {
+        // keep key events away from Steam's React handlers further up
+        for (const type of ['keydown', 'keyup', 'keypress']) {
+          xterm.element.addEventListener(type, (ev) => ev.stopPropagation());
+        }
+        // Game Mode turns physical arrows/Esc/F-keys into controller input unless the focused
+        // element has a contenteditable attribute (no effect on a textarea otherwise).
+        // Dropped while Ctrl is held so Ctrl+1 / Ctrl+2 still reach Steam.
+        const capture = () => textarea.setAttribute('contenteditable', 'false');
+        const release = () => textarea.removeAttribute('contenteditable');
+        capture();
+        textarea.addEventListener('keydown', (ev) => { if (ev.key === 'Control') release(); });
+        textarea.addEventListener('keyup', (ev) => { if (ev.key === 'Control') capture(); });
+        textarea.addEventListener('focus', capture);
+        textarea.addEventListener('blur', capture);
+      }
 
       await setWindowSize(xterm.rows, xterm.cols);
       if (!session.alive) return;
@@ -293,24 +320,24 @@ const Terminal: VFC = () => {
     if (config?.use_dpad) {
       evt.preventDefault();
 
-      let command: string | undefined = undefined;
+      let direction: 'A' | 'B' | 'C' | 'D' | undefined = undefined;
       switch (evt.detail.button) {
         case GamepadButton.DIR_UP:
-          command = '\x1b[A';
+          direction = 'A';
           break;
         case GamepadButton.DIR_DOWN:
-          command = '\x1b[B';
+          direction = 'B';
           break;
         case GamepadButton.DIR_RIGHT:
-          command = '\x1b[C';
+          direction = 'C';
           break;
         case GamepadButton.DIR_LEFT:
-          command = '\x1b[D';
+          direction = 'D';
           break;
       }
 
-      if (command) {
-        sendInput(command);
+      if (direction) {
+        sendArrow(direction);
 
         // refocus xterm
         if (config?.use_dpad && !fullScreen) {
@@ -388,25 +415,18 @@ const Terminal: VFC = () => {
           (config?.extra_keys && (!fullScreen || config?.handheld_mode)) && 
             <Focusable style={{ overflowX: 'scroll', display: 'flex', gap: '1rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' }}>
               <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem' }}>
-                <IconDialogButton onClick={() => sendInput('\x1b')}>Esc</IconDialogButton>
+                <IconDialogButton onClick={() => sendKey('\x1b')}>Esc</IconDialogButton>
+                <IconDialogButton onClick={() => sendKey('\t')}>Tab</IconDialogButton>
+                <IconDialogButton onClick={() => sendKey(SHIFT_TAB)}>&#x21e7;Tab</IconDialogButton>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
                 {
                   openFunctionRow &&
                       <div style={{ display: 'flex', justifyContent: 'center', gap: '.25rem'}}>
-                      <IconDialogButton onClick={() => sendInput('\x1b[1P')}>F1</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[1Q')}>F2</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[1R')}>F3</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[1S')}>F4</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[15~')}>F5</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[17~')}>F6</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[18~')}>F7</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[19~')}>F8</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[20~')}>F9</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[21~')}>F10</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[23~')}>F11</IconDialogButton>
-                      <IconDialogButton onClick={() => sendInput('\x1b[24~')}>F12</IconDialogButton>
+                      {FUNCTION_KEYS.map((seq, idx) =>
+                        <IconDialogButton key={idx} onClick={() => sendKey(seq)}>F{idx + 1}</IconDialogButton>
+                      )}
                     </div>
                 }
 
@@ -419,17 +439,17 @@ const Terminal: VFC = () => {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
-                <IconDialogButton onClick={() => sendInput('\x1b[D')}><FaArrowLeft /></IconDialogButton>
-                <IconDialogButton onClick={() => sendInput('\x1b[A')}><FaArrowUp /></IconDialogButton>
-                <IconDialogButton onClick={() => sendInput('\x1b[B')}><FaArrowDown /></IconDialogButton>
-                <IconDialogButton onClick={() => sendInput('\x1b[C')}><FaArrowRight /></IconDialogButton>
+                <IconDialogButton onClick={() => sendArrow('D')}><FaArrowLeft /></IconDialogButton>
+                <IconDialogButton onClick={() => sendArrow('A')}><FaArrowUp /></IconDialogButton>
+                <IconDialogButton onClick={() => sendArrow('B')}><FaArrowDown /></IconDialogButton>
+                <IconDialogButton onClick={() => sendArrow('C')}><FaArrowRight /></IconDialogButton>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
-                <IconDialogButton onClick={() => sendInput('\x03')}>^C</IconDialogButton>
-                <IconDialogButton onClick={() => sendInput('\x04')}>^D</IconDialogButton>
-                <IconDialogButton onClick={() => sendInput('\x12')}>^R</IconDialogButton>
-                <IconDialogButton onClick={() => sendInput('\x1a')}>^Z</IconDialogButton>
+                <IconDialogButton onClick={() => sendKey('\x03')}>^C</IconDialogButton>
+                <IconDialogButton onClick={() => sendKey('\x04')}>^D</IconDialogButton>
+                <IconDialogButton onClick={() => sendKey('\x12')}>^R</IconDialogButton>
+                <IconDialogButton onClick={() => sendKey('\x1a')}>^Z</IconDialogButton>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem'}}>
@@ -450,7 +470,7 @@ const Terminal: VFC = () => {
                       parseCustomKeys(config?.custom_keys).map((key, idx) =>
                         <IconDialogButton
                           key={idx}
-                          onClick={() => sendInput(decodeKeySequence(key.send))}
+                          onClick={() => sendKey(decodeKeySequence(key.send))}
                           style={{ width: 'auto', minWidth: '50px', whiteSpace: 'nowrap' }}
                         >{key.label}</IconDialogButton>
                       )

@@ -75,7 +75,29 @@ export const decodeKeySequence = (input: string): string => {
   return output;
 };
 
+// xterm-256color: F1-F4 are SS3 P..S, F5-F12 are CSI n ~
+export const FUNCTION_KEYS: readonly string[] = [
+  '\x1bOP', '\x1bOQ', '\x1bOR', '\x1bOS',
+  '\x1b[15~', '\x1b[17~', '\x1b[18~', '\x1b[19~',
+  '\x1b[20~', '\x1b[21~', '\x1b[23~', '\x1b[24~',
+];
+
+export const SHIFT_TAB = '\x1b[Z';
+
+// A = up, B = down, C = right, D = left; DECCKM (application cursor mode) uses SS3 instead of CSI
+export const arrowKey = (direction: 'A' | 'B' | 'C' | 'D', applicationCursor: boolean): string =>
+  (applicationCursor ? '\x1bO' : '\x1b[') + direction;
+
 export const applyModifiers = (data: string, modifiers: Modifiers): string => {
+  // cursor/function keys take xterm's modifier parameter: 1 + 2*alt + 4*ctrl
+  const param = 1 + (modifiers.alt ? 2 : 0) + (modifiers.ctrl ? 4 : 0);
+  if (param > 1) {
+    const letter = /^\x1b[[O]([A-DFHPQRS])$/.exec(data);
+    if (letter) return `\x1b[1;${param}${letter[1]}`;
+    const tilde = /^\x1b\[(\d+)~$/.exec(data);
+    if (tilde) return `\x1b[${tilde[1]};${param}~`;
+  }
+
   let result = data;
 
   if (modifiers.ctrl && result.length === 1) {
@@ -96,3 +118,9 @@ export const parseCustomKeys = (value: unknown): CustomKey[] => {
     typeof key?.label === 'string' && typeof key?.send === 'string'
   );
 };
+
+type KeyLike = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>;
+
+// Plain Shift+Enter, sent as ESC CR (Meta+Enter) when shift_enter_sends_meta_enter is on
+export const isShiftEnter = (e: KeyLike): boolean =>
+  e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;

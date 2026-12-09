@@ -18,6 +18,8 @@ export interface Config {
   disable_ctrl_v_paste: boolean;
   open_terminal_on_create: boolean;
   use_display: boolean;
+  shift_enter_sends_meta_enter: boolean;
+  capture_physical_keys: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -36,6 +38,8 @@ export const DEFAULT_CONFIG: Config = {
   disable_ctrl_v_paste: false,
   open_terminal_on_create: true,
   use_display: false,
+  shift_enter_sends_meta_enter: false,
+  capture_physical_keys: true,
 };
 
 // Shown in the settings "Experimental" section; must default to off.
