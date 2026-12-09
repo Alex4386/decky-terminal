@@ -35,6 +35,7 @@ export interface Config {
   custom_wheel_handling: boolean;
   capture_input: boolean;
   gamepad_ab_keys: boolean;
+  persistent_sessions: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -62,10 +63,11 @@ export const DEFAULT_CONFIG: Config = {
   custom_wheel_handling: true,
   capture_input: false,
   gamepad_ab_keys: false,
+  persistent_sessions: false,
 };
 
 // Shown in the settings "Experimental" section; must default to off.
-export const EXPERIMENTAL_KEYS: ReadonlyArray<keyof Config> = ['use_display', 'capture_input', 'gamepad_ab_keys'];
+export const EXPERIMENTAL_KEYS: ReadonlyArray<keyof Config> = ['use_display', 'capture_input', 'gamepad_ab_keys', 'persistent_sessions'];
 
 // Positive integer, or null for anything else ("", "abc", 0, NaN).
 export const parsePositiveInt = (value: unknown): number | null => {

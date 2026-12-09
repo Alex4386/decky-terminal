@@ -12,6 +12,8 @@ from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
 import decky
 
+from .tmux import Tmux
+
 READ_CHUNK = 65536
 READ_BUDGET = 262144
 REPLAY_LIMIT = 262144
@@ -91,7 +93,7 @@ class OutputScanner:
 
 
 class Terminal:
-    """One terminal session: a shell on a pty, read and written from the event loop."""
+    """One terminal session: a pty running a shell, or a tmux client when persistent."""
 
     def __init__(
         self,
@@ -99,6 +101,7 @@ class Terminal:
         command: List[str],
         env: Dict[str, str],
         cwd: str,
+        tmux: Optional[Tmux] = None,
         title: str = "",
         on_bell: Optional[Callable[["Terminal"], Awaitable[None]]] = None,
     ):
@@ -106,6 +109,7 @@ class Terminal:
         self.command = command
         self.env = env
         self.cwd = cwd
+        self.tmux = tmux
         self.title = title
         self.on_bell = on_bell
         self._last_bell = float("-inf")
@@ -130,11 +134,18 @@ class Terminal:
         self._writer_active = False
         self._closing = False
         self._tasks: List[asyncio.Task] = []
+        self._attach_lock = asyncio.Lock()
 
-        decky.logger.info("[terminal][%s] created", self.id)
+        decky.logger.info("[terminal][%s] created (persistent=%s)", self.id, self.persistent)
+
+    @property
+    def persistent(self) -> bool:
+        return self.tmux is not None
 
     # LIFECYCLE ============================================
-    async def start(self):
+    async def start(self, create_session: bool = True):
+        if self.persistent and create_session:
+            await self.tmux.new_session(self.id, self.command, self.cwd, self.cols, self.rows, self.env)
         await self._spawn()
         self._tasks.append(asyncio.ensure_future(self._sender()))
 
@@ -147,8 +158,9 @@ class Terminal:
                 os.setsid()
                 fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
+            argv = self.tmux.attach_command(self.id) if self.persistent else self.command
             self.process = await asyncio.create_subprocess_exec(
-                *self.command,
+                *argv,
                 stdin=slave_fd,
                 stdout=slave_fd,
                 stderr=slave_fd,
@@ -169,13 +181,45 @@ class Terminal:
         self._loop.add_reader(master_fd, self._drain_output)
         self._tasks.append(asyncio.ensure_future(self._wait_process(self.process)))
 
+    async def _reattach(self):
+        """Replace our tmux client with a new one; the session is untouched."""
+        async with self._attach_lock:
+            if self._closing:
+                return
+            old = self.process
+            # cleared first, so _wait_process ignores the old client's exit
+            self.process = None
+            self._close_pty()
+            if old is not None and old.returncode is None:
+                try:
+                    os.killpg(old.pid, signal.SIGHUP)
+                except ProcessLookupError:
+                    pass
+            # a partial UTF-8 sequence or escape from the old client must not leak
+            self._decoder.reset()
+            self._scanner = OutputScanner()
+            await self._spawn()
+            if self._closing:
+                # shut down while spawning: closing the master hangs up the new client
+                self._close_pty()
+
     async def _wait_process(self, process: asyncio.subprocess.Process):
         code = await process.wait()
-        if self._closing:
+        if process is not self.process or self._closing:
             return
 
         self._drain_output()
         self._close_pty()
+
+        if self.persistent and await self.tmux.has_session(self.id):
+            # the client died but the session lives on: attach a new one
+            decky.logger.warning("[terminal][%s] tmux client exited (%s), re-attaching", self.id, code)
+            await asyncio.sleep(0.5)
+            async with self._attach_lock:
+                # skipped if a view re-attached in the meantime
+                if not self._closing and self.process is process:
+                    await self._spawn()
+            return
 
         self.completed = True
         self.exitcode = code
@@ -183,7 +227,8 @@ class Terminal:
         self._handle_output(b"\r\n\x1b[2m[process exited]\x1b[0m\r\n")
         await decky.emit("terminal_exit#" + self.id, code)
 
-    async def shutdown(self):
+    async def shutdown(self, kill_session: bool = True):
+        """Stop the pty process; a persistent session is only ended with kill_session."""
         self._closing = True
 
         if self.process is not None and self.process.returncode is None:
@@ -201,8 +246,13 @@ class Terminal:
 
         self._close_pty()
 
-        # tell open views the terminal is gone instead of leaving them reconnecting
-        sockets = [r for r in self._outbox if r is not DECKY]
+        if self.persistent and kill_session:
+            await self.tmux.kill_session(self.id)
+
+        # tell open views the terminal is gone instead of leaving them reconnecting;
+        # a detached persistent session comes back, so its views may reconnect
+        gone = kill_session or not self.persistent
+        sockets = [r for r in self._outbox if r is not DECKY] if gone else []
         self._outbox.clear()
         await asyncio.gather(
             *(asyncio.wait_for(ws.close(code=CLOSE_NOT_FOUND, message=b"terminal closed"), 1) for ws in sockets),
@@ -297,9 +347,11 @@ class Terminal:
         if bells:
             self._ring_bell()
 
-        self._replay += chunk
-        if len(self._replay) > REPLAY_LIMIT:
-            del self._replay[: len(self._replay) - REPLAY_LIMIT]
+        # tmux repaints a reattached view itself
+        if not self.persistent:
+            self._replay += chunk
+            if len(self._replay) > REPLAY_LIMIT:
+                del self._replay[: len(self._replay) - REPLAY_LIMIT]
 
         text = self._decoder.decode(chunk)
         if text:
@@ -365,7 +417,16 @@ class Terminal:
         self._outbox.pop(ws, None)
 
     async def send_current_buffer(self, receiver=DECKY):
-        if receiver not in self._outbox or not self._replay:
+        if receiver not in self._outbox:
+            return
+        if self.persistent and not self.completed and not self._closing:
+            # A view starts as a blank xterm. tmux sends modes (mouse tracking,
+            # bracketed paste, alternate screen) only when a client attaches or
+            # they change, and refresh-client only repaints, so attach a fresh client.
+            self._outbox[receiver] = []
+            await self._reattach()
+            return
+        if not self._replay:
             return
         # a fresh incremental decoder holds back a trailing partial character,
         # which the live decoder emits once the rest arrives
@@ -379,6 +440,7 @@ class Terminal:
         data = dict(
             is_started=self.process is not None,
             is_completed=self.completed,
+            persistent=self.persistent,
         )
         if self.process is not None:
             data["pid"] = self.process.pid

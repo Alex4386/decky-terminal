@@ -261,7 +261,8 @@ const Terminal: VFC = () => {
         if (!shellEndedRef.current) io.binary(data);
       }));
 
-      if (localConfig.custom_wheel_handling && xtermDiv.current) {
+      // tmux turns mouse mode on and keeps the scrollback, so the wheel must send it mouse reports
+      if ((localConfig.custom_wheel_handling || terminalResult.persistent) && xtermDiv.current) {
         const container = xtermDiv.current;
         let remainder = 0;
         const onWheel = (ev: WheelEvent) => {

@@ -10,6 +10,7 @@ import decky
 from . import environment
 from .common import Common
 from .terminal import Terminal
+from .tmux import Tmux
 from .nato import phoneticize
 
 LOGIN_SHELLS = {"sh", "bash", "zsh", "fish", "dash", "ksh", "mksh"}
@@ -20,9 +21,11 @@ class DeckyTerminal:
         self._terminal_sessions: Dict[str, Terminal] = dict()
         self._config_lock = asyncio.Lock()
         self.io_server = None
+        self.tmux: Optional[Tmux] = None
 
     # LIFECYCLE =============================================
     async def setup(self):
+        await self._setup_tmux()
         try:
             # aiohttp ships with Decky Loader; without it the frontend falls back to Decky events
             from .io_server import IOServer
@@ -39,14 +42,49 @@ class DeckyTerminal:
             # release a half-started runner (setup() succeeded, bind failed)
             await server.stop()
 
+    async def _setup_tmux(self):
+        self.tmux = Tmux.detect(decky.DECKY_PLUGIN_RUNTIME_DIR)
+        if self.tmux is None:
+            return
+        try:
+            self.tmux.write_config()
+            # also restored with the toggle off, so turning it off doesn't orphan running sessions
+            if (await self.get_config()).get("persistent_sessions", False) or Tmux.server_exists():
+                await self.restore_sessions()
+        except Exception as e:
+            decky.logger.exception("[terminal][ERROR] tmux setup failed: %s", e)
+
+    async def restore_sessions(self):
+        for session in await self.tmux.list_sessions():
+            terminal_id = session["id"]
+            if terminal_id in self._terminal_sessions:
+                continue
+            terminal = await self._make_terminal(terminal_id, [], self.tmux, session.get("title") or "")
+            try:
+                await terminal.start(create_session=False)
+                self._terminal_sessions[terminal_id] = terminal
+                decky.logger.info("[terminal][%s] restored tmux session", terminal_id)
+            except Exception as e:
+                decky.logger.exception("[terminal][%s] restoring tmux session failed: %s", terminal_id, e)
+
     def get_io_endpoint(self) -> Optional[dict]:
         return self.io_server.endpoint() if self.io_server is not None else None
 
     async def unload(self):
-        await self._kill_all_terminals()
+        # persistent sessions are only detached and keep running
+        terminals = list(self._terminal_sessions.values())
+        self._terminal_sessions.clear()
+        await asyncio.gather(*(t.shutdown(kill_session=False) for t in terminals), return_exceptions=True)
         server, self.io_server = self.io_server, None
         if server is not None:
             await server.stop()
+
+    async def uninstall(self, cleanup_delay: float = 60):
+        # Decky also calls this before every update: keep the sessions and let a
+        # detached watchdog end them only if the plugin is really gone.
+        await self.unload()
+        if self.tmux is not None and Tmux.server_exists():
+            self.tmux.schedule_cleanup_if_removed(decky.DECKY_PLUGIN_DIR, cleanup_delay)
 
     # GET_FETCH =============================================
     def is_running(self):
@@ -160,19 +198,30 @@ class DeckyTerminal:
             terminal_id = str(uuid.uuid4())
 
         if self._terminal_sessions.get(terminal_id) is None:
-            terminal = Terminal(
+            # read per terminal, so the toggle applies without a plugin reload
+            tmux = self.tmux if config.get("persistent_sessions", False) is True else None
+            terminal = await self._make_terminal(
                 terminal_id,
                 self._shell_command(cmdline, config.get("login_shell", True) is not False),
-                env=environment.terminal_env(use_display=config.get("use_display") is True),
-                cwd=environment.home_dir(),
-                title=phoneticize(terminal_id[0:4]),
-                on_bell=self._on_bell,
+                tmux,
             )
             # registered only once started, so a failed start leaves nothing behind
             await terminal.start()
             self._terminal_sessions[terminal_id] = terminal
 
         return terminal_id
+
+    async def _make_terminal(self, terminal_id: str, command: List[str], tmux: Optional[Tmux], title: str = "") -> Terminal:
+        config = await self.get_config()
+        return Terminal(
+            terminal_id,
+            command,
+            env=environment.terminal_env(use_display=config.get("use_display") is True),
+            cwd=environment.home_dir(),
+            tmux=tmux,
+            title=title or phoneticize(terminal_id[0:4]),
+            on_bell=self._on_bell,
+        )
 
     async def remove_terminal(self, terminal_id: str):
         terminal = self._terminal_sessions.pop(terminal_id, None)
@@ -199,9 +248,3 @@ class DeckyTerminal:
 
     def get_terminals(self) -> Dict[str, Terminal]:
         return self._terminal_sessions
-
-    # TERMINAL CONTROL ======================================
-    async def _kill_all_terminals(self):
-        terminals = list(self._terminal_sessions.values())
-        self._terminal_sessions.clear()
-        await asyncio.gather(*(t.shutdown() for t in terminals), return_exceptions=True)

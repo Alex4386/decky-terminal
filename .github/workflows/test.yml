@@ -23,6 +23,8 @@ jobs:
           python-version: '3.11'
       # aiohttp ships with Decky Loader; the WebSocket I/O tests need it
       - run: pip install aiohttp
+      # the persistent-session tests run tmux
+      - run: sudo apt-get update && sudo apt-get install -y tmux
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run build

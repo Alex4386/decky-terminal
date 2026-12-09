@@ -131,7 +131,7 @@ class Plugin:
         await Plugin.decky_terminal.unload()
 
     async def _uninstall(self):
-        await Plugin.decky_terminal.unload()
+        await Plugin.decky_terminal.uninstall()
 
     async def _migration(self):
         pass

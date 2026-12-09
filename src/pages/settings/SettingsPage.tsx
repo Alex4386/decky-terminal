@@ -49,6 +49,7 @@ const ROWS: Row[] = [
     { kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },
     { kind: 'toggle', key: 'capture_input', label: 'Capture Terminal Input', description: 'Keep arrows, Tab, Esc and Enter in the terminal instead of moving Steam focus. Ctrl+Shift+F10 or the status button releases' },
     { kind: 'toggle', key: 'gamepad_ab_keys', label: 'A/B Send Enter/Esc', description: 'Needs Capture Terminal Input. While captured A sends Enter and B sends Esc; hold B to release and use Back' },
+    { kind: 'toggle', key: 'persistent_sessions', label: 'Persistent Sessions', description: 'Requires tmux. New terminals run in tmux and survive closing the page and plugin restarts; scrollback lives in tmux (wheel scrolls it). Removing a terminal ends its session' },
 ];
 
 const isExperimental = (row: Row) => EXPERIMENTAL_KEYS.includes(row.key);
