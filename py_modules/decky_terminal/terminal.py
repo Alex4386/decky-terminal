@@ -7,7 +7,8 @@ import pty
 import signal
 import struct
 import termios
-from typing import Dict, List, Optional, Tuple
+import time
+from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
 import decky
 
@@ -16,6 +17,7 @@ READ_BUDGET = 262144
 REPLAY_LIMIT = 262144
 OSC_LIMIT = 4096
 CLOSE_NOT_FOUND = 4404
+BELL_THROTTLE_SECONDS = 3.0
 
 # outbox key for the Decky event transport (subscribe/unsubscribe)
 DECKY = "decky"
@@ -91,12 +93,23 @@ class OutputScanner:
 class Terminal:
     """One terminal session: a shell on a pty, read and written from the event loop."""
 
-    def __init__(self, id: str, command: List[str], env: Dict[str, str], cwd: str, title: str = ""):
+    def __init__(
+        self,
+        id: str,
+        command: List[str],
+        env: Dict[str, str],
+        cwd: str,
+        title: str = "",
+        on_bell: Optional[Callable[["Terminal"], Awaitable[None]]] = None,
+    ):
         self.id = id
         self.command = command
         self.env = env
         self.cwd = cwd
         self.title = title
+        self.on_bell = on_bell
+        self._last_bell = float("-inf")
+        self._bell_tasks = set()
 
         self.rows = 24
         self.cols = 80
@@ -278,9 +291,11 @@ class Terminal:
             self._handle_output(chunk)
 
     def _handle_output(self, chunk: bytes):
-        _bells, title = self._scanner.feed(chunk)
+        bells, title = self._scanner.feed(chunk)
         if title is not None:
             self.title = title
+        if bells:
+            self._ring_bell()
 
         self._replay += chunk
         if len(self._replay) > REPLAY_LIMIT:
@@ -289,6 +304,16 @@ class Terminal:
         text = self._decoder.decode(chunk)
         if text:
             self._queue_output(text)
+
+    def _ring_bell(self):
+        now = time.monotonic()
+        if self.on_bell is None or now - self._last_bell < BELL_THROTTLE_SECONDS:
+            return
+        self._last_bell = now
+        task = self._loop.create_task(self.on_bell(self))
+        # hold a reference until done so the task isn't garbage-collected mid-run
+        self._bell_tasks.add(task)
+        task.add_done_callback(self._bell_tasks.discard)
 
     def _queue_output(self, text: str):
         for pending in self._outbox.values():

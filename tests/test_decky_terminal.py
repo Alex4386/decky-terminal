@@ -6,6 +6,7 @@ import unittest
 from tests import helpers  # noqa: F401  (sets sys.path)
 import decky
 from decky_terminal import DeckyTerminal, environment
+from decky_terminal.terminal import Terminal
 
 
 class ConfigTest(unittest.IsolatedAsyncioTestCase):
@@ -83,6 +84,17 @@ class LifecycleTest(unittest.IsolatedAsyncioTestCase):
         for t in terminals:
             self.assertIsNone(t.master_fd)
             self.assertIsNotNone(t.process.returncode)
+
+    async def test_bell_emits_only_the_id_unless_disabled(self):
+        term = Terminal("t-bell", ["/bin/true"], env={}, cwd="/")
+        decky.emitted.clear()
+        await self.dt._on_bell(term)
+        self.assertEqual(decky.emitted, [("terminal_bell", ("t-bell",))])
+
+        decky.emitted.clear()
+        await self.dt.append_config({"bell_notifications": False})
+        await self.dt._on_bell(term)
+        self.assertEqual(decky.emitted, [])
 
     async def test_instances_do_not_share_sessions(self):
         await self.dt.create_terminal(cmdline="/bin/sh")

@@ -25,6 +25,7 @@ export interface Config {
   shift_enter_sends_meta_enter: boolean;
   capture_physical_keys: boolean;
   io_transport: IoTransport;
+  bell_notifications: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -46,6 +47,7 @@ export const DEFAULT_CONFIG: Config = {
   shift_enter_sends_meta_enter: false,
   capture_physical_keys: true,
   io_transport: 'websocket',
+  bell_notifications: true,
 };
 
 // Shown in the settings "Experimental" section; must default to off.

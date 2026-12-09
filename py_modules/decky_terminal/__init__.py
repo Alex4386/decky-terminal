@@ -166,6 +166,7 @@ class DeckyTerminal:
                 env=environment.terminal_env(use_display=config.get("use_display") is True),
                 cwd=environment.home_dir(),
                 title=phoneticize(terminal_id[0:4]),
+                on_bell=self._on_bell,
             )
             # registered only once started, so a failed start leaves nothing behind
             await terminal.start()
@@ -177,6 +178,13 @@ class DeckyTerminal:
         terminal = self._terminal_sessions.pop(terminal_id, None)
         if terminal is not None:
             await terminal.shutdown()
+
+    async def _on_bell(self, terminal: Terminal):
+        config = await self.get_config()
+        if config.get("bell_notifications", True) is False:
+            return
+        # id only: the title is fetched with get_terminal, so no terminal content lands in event logs
+        await decky.emit("terminal_bell", terminal.id)
 
     def get_terminal(self, terminal_id) -> Optional[Terminal]:
         return self._terminal_sessions.get(terminal_id)

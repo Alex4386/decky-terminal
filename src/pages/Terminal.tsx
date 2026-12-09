@@ -16,6 +16,7 @@ import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft,
 import { IconDialogButton } from "../common/components";
 import { FUNCTION_KEYS, Modifiers, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isFocusReport, isShiftEnter, parseCustomKeys } from "../common/keys";
 import { useTerminalId } from "../common/route";
+import { setShownTerminal, clearShownTerminal } from "../common/focus";
 import { Config, withDefaults } from "../common/config";
 import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
 import { terminalSize } from "../common/fit";
@@ -130,6 +131,9 @@ const Terminal: VFC = () => {
 
       if (!xtermDiv.current) throw new Error('xtermDiv not available');
       xterm.open(xtermDiv.current);
+      // bell toasts are skipped while this page is shown in a focused window
+      setShownTerminal(id, xtermDiv.current.ownerDocument);
+      session.disposables.push({ dispose: () => clearShownTerminal(id) });
 
       if (localConfig.__version__ === 1) {
         if (localConfig.font_family.trim()) {

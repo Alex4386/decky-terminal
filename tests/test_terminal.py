@@ -10,6 +10,7 @@ import unittest
 from tests import helpers  # noqa: F401  (sets sys.path)
 import decky
 from decky_terminal import environment
+from decky_terminal import terminal as terminal_module
 from decky_terminal.terminal import OutputScanner, Terminal
 
 
@@ -122,6 +123,29 @@ class ReplayTest(unittest.IsolatedAsyncioTestCase):
         await term.send_current_buffer()
         term._handle_output(b"\xbb")
         self.assertEqual("".join(term._outbox["decky"]), "abc✻")
+
+
+class BellTest(unittest.IsolatedAsyncioTestCase):
+    async def test_bell_calls_back_once_per_throttle_window(self):
+        rung = []
+
+        async def on_bell(term):
+            rung.append(term.id)
+
+        term = Terminal("t-4", ["/bin/true"], env={}, cwd="/", on_bell=on_bell)
+        term._handle_output(b"\x07\x07")
+        term._handle_output(b"\x1b]0;title\x07")  # BEL ending a title is not a bell
+        term._handle_output(b"\x07")  # throttled
+        await asyncio.sleep(0)
+        self.assertEqual(rung, ["t-4"])
+
+        term._last_bell -= terminal_module.BELL_THROTTLE_SECONDS
+        term._handle_output(b"\x07")
+        await asyncio.sleep(0)
+        self.assertEqual(rung, ["t-4", "t-4"])
+
+    async def test_bell_without_callback_is_ignored(self):
+        Terminal("t-5", ["/bin/true"], env={}, cwd="/")._handle_output(b"\x07")
 
 
 @unittest.skipIf(shutil.which("bash") is None, "bash not installed")
