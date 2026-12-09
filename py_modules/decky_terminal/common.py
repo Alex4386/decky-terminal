@@ -1,4 +1,5 @@
 import asyncio
+import os
 from typing import Callable, Dict, Optional, TypeVar
 
 # Why does the Python generic work this way?
@@ -26,9 +27,12 @@ class Common:
     @classmethod
     async def write_file(cls, filename: str, content: str) -> bool:
         try:
-            f = await cls._run_async(open, filename, "w+")
+            # write then rename, so a crash mid-write never leaves a truncated file
+            tmp = filename + ".tmp"
+            f = await cls._run_async(open, tmp, "w")
             await cls._run_async(f.write, content)
             f.close()
+            await cls._run_async(os.replace, tmp, filename)
             return True
         except Exception as e:
             print("exception", e)

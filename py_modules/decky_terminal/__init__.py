@@ -2,24 +2,27 @@ import asyncio
 import json
 import os
 import platform
-import random
 import uuid
 from typing import Any, Dict, List, Optional
-from urllib.parse import urlparse
 
-from decky import DECKY_PLUGIN_SETTINGS_DIR
+import decky
 
+from . import environment
 from .common import Common
 from .terminal import Terminal
 from .nato import phoneticize
 
+LOGIN_SHELLS = {"sh", "bash", "zsh", "fish", "dash", "ksh", "mksh"}
+
 
 class DeckyTerminal:
-    _event_loop = None
-    _terminal_sessions = dict()
-
     def __init__(self) -> None:
-        self._event_loop = asyncio.get_event_loop()
+        self._terminal_sessions: Dict[str, Terminal] = dict()
+        self._config_lock = asyncio.Lock()
+
+    # LIFECYCLE =============================================
+    async def unload(self):
+        await self._kill_all_terminals()
 
     # GET_FETCH =============================================
     def is_running(self):
@@ -33,19 +36,16 @@ class DeckyTerminal:
         else:
             data = await Common.read_file("/etc/shells")
             if data is not None:
-                shells = data.splitlines()
-                shells = list(filter(self._is_unix_shell_path, shells))
+                shells = [line.strip() for line in data.splitlines()]
+                shells = [s for s in shells if s.startswith("/") and os.access(s, os.X_OK)]
                 if shells:
-                    return shells
+                    return list(dict.fromkeys(shells))
 
             return ["/bin/sh"]
 
-    def _is_unix_shell_path(self, path: str) -> bool:
-        return path.startswith("/")
-
     # CONFIG ================================================
     def get_config_filename(self) -> str:
-        return os.path.join(DECKY_PLUGIN_SETTINGS_DIR, "config.json")
+        return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "config.json")
 
     async def get_config(self) -> dict:
         config = await self._get_config()
@@ -58,26 +58,30 @@ class DeckyTerminal:
         return config
 
     async def append_config(self, new_config: Dict[str, Any]) -> bool:
-        prev_config = await self._get_config()
-        if prev_config is None:
-            prev_config = dict(
-                __version__=1,
-            )
+        # concurrent read-modify-write would drop one caller's keys
+        async with self._config_lock:
+            prev_config = await self._get_config()
+            if prev_config is None:
+                prev_config = dict(
+                    __version__=1,
+                )
 
-        config = Common.merge_dict(prev_config, new_config)
-        return await self._write_config(config)
+            config = Common.merge_dict(prev_config, new_config)
+            return await self._write_config(config)
 
     async def get_default_shell(self) -> str:
         config = await self.get_config()
-
-        if config is None:
-            return (await self.get_shells())[0]
-
         shell = config.get("default_shell")
-        if shell is None:
-            return (await self.get_shells())[0]
+        if shell and os.access(shell, os.X_OK):
+            return shell
 
-        return shell
+        # the user's login shell (bash on SteamOS) reads ~/.bashrc, unlike /bin/sh
+        login = environment.login_shell()
+        if login:
+            return login
+
+        shells = await self.get_shells()
+        return "/bin/bash" if "/bin/bash" in shells else shells[0]
 
     async def set_default_shell(self, shell: str) -> bool:
         return await self.append_config(dict(default_shell=shell))
@@ -104,51 +108,53 @@ class DeckyTerminal:
             if data is None:
                 raise IOError()
 
-            return json.loads(data)
-        except IOError:
+            config = json.loads(data)
+            return config if isinstance(config, dict) else None
+        except (IOError, ValueError):
             return None
 
     async def _write_config(self, config: dict) -> bool:
         return await Common.write_file(self.get_config_filename(), json.dumps(config))
 
-    async def _get_terminal_flags(self) -> dict:
-        flags = dict()
-        config = await self._get_config()
-
-        if config is not None:
-            if config.get("use_display") is not None:
-                use_display = config.get("use_display")
-                if isinstance(use_display, bool):
-                    flags["use_display"] = use_display
-
-        return flags
-
     # TERMINAL CREATION =====================================
-    async def create_terminal(self, terminal_id: str = None, cmdline: Optional[str] = None):
+    @staticmethod
+    def _shell_command(shell: str, login: bool = True) -> List[str]:
+        if login and os.path.basename(shell) in LOGIN_SHELLS:
+            return [shell, "-l"]
+        return [shell]
+
+    async def create_terminal(self, terminal_id: str = None, cmdline: Optional[str] = None) -> str:
+        config = await self.get_config()
         if cmdline is None:
             cmdline = await self.get_default_shell()
-
-        flags = await self._get_terminal_flags()
 
         if terminal_id is None:
             terminal_id = str(uuid.uuid4())
 
         if self._terminal_sessions.get(terminal_id) is None:
-            self._terminal_sessions[terminal_id] = Terminal(terminal_id, cmdline, **flags)
-            self._terminal_sessions[terminal_id].title = phoneticize(terminal_id[0:4])
-            await self._terminal_sessions[terminal_id].start()
+            terminal = Terminal(
+                terminal_id,
+                self._shell_command(cmdline, config.get("login_shell", True) is not False),
+                env=environment.terminal_env(use_display=config.get("use_display") is True),
+                cwd=environment.home_dir(),
+                title=phoneticize(terminal_id[0:4]),
+            )
+            # registered only once started, so a failed start leaves nothing behind
+            await terminal.start()
+            self._terminal_sessions[terminal_id] = terminal
+
+        return terminal_id
 
     async def remove_terminal(self, terminal_id: str):
-        if self._terminal_sessions.get(terminal_id) is not None:
-            terminal: Terminal = self._terminal_sessions[terminal_id]
+        terminal = self._terminal_sessions.pop(terminal_id, None)
+        if terminal is not None:
             await terminal.shutdown()
-            del self._terminal_sessions[terminal_id]
 
     def get_terminal(self, terminal_id) -> Optional[Terminal]:
         return self._terminal_sessions.get(terminal_id)
 
     def get_terminal_ids(self) -> List[str]:
-        return self._terminal_sessions.keys()
+        return list(self._terminal_sessions.keys())
 
     def set_terminal_title(self, terminal_id, title):
         term = self.get_terminal(terminal_id)
@@ -160,8 +166,6 @@ class DeckyTerminal:
 
     # TERMINAL CONTROL ======================================
     async def _kill_all_terminals(self):
-        for _terminal in self._terminal_sessions.values():
-            terminal: Terminal = _terminal
-            await terminal.shutdown()
-
-        self._terminal_sessions = dict()
+        terminals = list(self._terminal_sessions.values())
+        self._terminal_sessions.clear()
+        await asyncio.gather(*(t.shutdown() for t in terminals), return_exceptions=True)
