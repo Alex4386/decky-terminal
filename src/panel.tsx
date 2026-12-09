@@ -5,11 +5,12 @@ import {
   PanelSection,
   Router,
 } from "@decky/ui";
-import { useState, VFC } from "react";
+import { useEffect, useState, VFC } from "react";
 import { FaCog, FaPlus, FaTimesCircle } from "react-icons/fa";
 import { call } from "@decky/api";
 import { IconDialogButton } from "./common/components";
 import { navigateToTerminal } from "./common/route";
+import { withDefaults } from "./common/config";
 
 // interface AddMethodArgs {
 //   left: number;
@@ -49,8 +50,14 @@ const SidePanel: VFC = ({}) => {
   }
 
   const createTerminal = async () => {
-    const result = await call<[], boolean>("create_terminal");
-    if (result) {
+    const id = await call<[], string | null>("create_terminal");
+    if (!id) return;
+
+    const config = withDefaults(await call<[], Record<string, unknown>>("get_config"));
+    if (config.open_terminal_on_create) {
+      Router.CloseSideMenus();
+      navigateToTerminal(id);
+    } else {
       await getTerminals();
     }
   }
@@ -62,9 +69,9 @@ const SidePanel: VFC = ({}) => {
     }
   }
 
-  useState(() => {
-    getTerminals()
-  });
+  useEffect(() => {
+    getTerminals();
+  }, []);
 
   return <div style={{ boxSizing: 'border-box', width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
     <Field childrenLayout="inline" childrenContainerWidth="max" highlightOnFocus={false} bottomSeparator="none">
@@ -86,7 +93,7 @@ const SidePanel: VFC = ({}) => {
     <PanelSection title="Active Terminals">
       {
         result.map((terminal) => 
-          <Field childrenLayout="inline" childrenContainerWidth="max">
+          <Field key={terminal.id} childrenLayout="inline" childrenContainerWidth="max">
             <Focusable style={{ width: 'calc(100% - .5rem)', display: 'flex', alignItems: 'stretch', justifyContent: 'center', gap: '1rem' }}>
               <DialogButton
                 onClick={() => {
