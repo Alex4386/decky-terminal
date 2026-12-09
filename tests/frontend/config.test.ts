@@ -67,3 +67,18 @@ test('withDefaults validates the extra keys position and layout', () => {
     assert.equal(withDefaults({ extra_keys_layout: v }).extra_keys_layout, 'row');
   }
 });
+
+test('backend config.get defaults match DEFAULT_CONFIG', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../../py_modules/decky_terminal/__init__.py', import.meta.url), 'utf8');
+  const python: Record<string, unknown> = { True: true, False: false, None: null };
+  const reads = [...source.matchAll(/config(?:\(\)\))?\.get\("(\w+)"(?:, ([^)]+))?\)/g)];
+  assert.ok(reads.length >= 6, 'expected the backend to read its settings with config.get');
+  for (const [, key, raw] of reads) {
+    assert.ok(key in DEFAULT_CONFIG, `backend reads unknown key ${key}`);
+    // a missing default is None, read as "off" (`is True`) or "unset" (default_shell)
+    const value = raw === undefined ? null : raw in python ? python[raw] : JSON.parse(raw);
+    const expected = DEFAULT_CONFIG[key as keyof typeof DEFAULT_CONFIG];
+    assert.ok(value === expected || (value === null && (expected === false || expected === '')), `backend default for ${key}: ${raw} vs ${JSON.stringify(expected)}`);
+  }
+});

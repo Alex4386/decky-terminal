@@ -6,9 +6,6 @@ import decky
 class Plugin:
     decky_terminal = DeckyTerminal()
 
-    async def is_running(self) -> bool:
-        return Plugin.decky_terminal.is_running()
-
     async def get_terminals(self) -> List[dict]:
         terminals = Plugin.decky_terminal.get_terminals()
         output = []
@@ -26,9 +23,6 @@ class Plugin:
             return None
 
         return terminal.serialize()
-
-    async def set_terminal_title(self, terminal_id: str, title: str) -> bool:
-        Plugin.decky_terminal.set_terminal_title(terminal_id, title)
 
     async def create_terminal(self, terminal_id=None) -> Optional[str]:
         try:
@@ -113,12 +107,6 @@ class Plugin:
 
     async def get_shells(self) -> str:
         return await Plugin.decky_terminal.get_shells()
-
-    async def get_default_shell(self) -> str:
-        return await Plugin.decky_terminal.get_default_shell()
-
-    async def set_default_shell(self, shell: str) -> bool:
-        return await Plugin.decky_terminal.set_default_shell(shell)
 
     # private I/O channel (io_server.py): {port, secret}, or None to use Decky events
     async def get_io_endpoint(self) -> Optional[dict]:

@@ -115,11 +115,6 @@ class DeckyTerminal:
         if self.tmux is not None and Tmux.server_exists():
             self.tmux.schedule_cleanup_if_removed(decky.DECKY_PLUGIN_DIR, cleanup_delay)
 
-    # GET_FETCH =============================================
-    def is_running(self):
-        # Deprecated
-        return True
-
     # GET_SHELL =============================================
     async def get_shells(self) -> List[str]:
         if platform.system() == "Windows":
@@ -183,9 +178,6 @@ class DeckyTerminal:
         shells = await self.get_shells()
         return "/bin/bash" if "/bin/bash" in shells else shells[0]
 
-    async def set_default_shell(self, shell: str) -> bool:
-        return await self.append_config(dict(default_shell=shell))
-    
     # SUBSCRIPTION ============================================
     async def subscribe(self, terminal_id: str) -> bool:
         term = self.get_terminal(terminal_id)         
@@ -295,11 +287,6 @@ class DeckyTerminal:
 
     def get_terminal_ids(self) -> List[str]:
         return list(self._terminal_sessions.keys())
-
-    def set_terminal_title(self, terminal_id, title):
-        term = self.get_terminal(terminal_id)
-        if term is not None:
-            term.title = title
 
     def get_terminals(self) -> Dict[str, Terminal]:
         return self._terminal_sessions

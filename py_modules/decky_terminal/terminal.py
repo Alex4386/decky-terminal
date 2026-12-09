@@ -423,10 +423,6 @@ class Terminal:
     # RECEIVERS ============================================
     # Output goes to private WebSockets (io_server.py) and, for the 'decky'
     # transport, to Decky events, which Decky logs verbatim.
-    @property
-    def is_subscribed(self) -> bool:
-        return DECKY in self._outbox
-
     def subscribe(self) -> bool:
         self._outbox.setdefault(DECKY, [])
         return True
