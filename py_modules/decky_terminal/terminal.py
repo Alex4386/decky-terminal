@@ -93,7 +93,8 @@ class OutputScanner:
 
 
 class Terminal:
-    """One terminal session: a pty running a shell, or a tmux client when persistent."""
+    """One terminal session: a pty running a shell, a tmux client when persistent,
+    or a pty master adopted from another process (external, see api_server.py)."""
 
     def __init__(
         self,
@@ -122,6 +123,8 @@ class Terminal:
         self.master_fd: Optional[int] = None
         self.completed = False
         self.exitcode: Optional[int] = None
+        self.external = False
+        self.peer_pid: Optional[int] = None
 
         self._loop = asyncio.get_running_loop()
         self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
@@ -147,6 +150,16 @@ class Terminal:
         if self.persistent and create_session:
             await self.tmux.new_session(self.id, self.command, self.cwd, self.cols, self.rows, self.env)
         await self._spawn()
+        self._tasks.append(asyncio.ensure_future(self._sender()))
+
+    async def adopt(self, master_fd: int, peer_pid: Optional[int] = None):
+        """Show a pty master owned by another process; it ends on EOF/EIO (all slaves closed)."""
+        self.external = True
+        self.peer_pid = peer_pid
+        os.set_blocking(master_fd, False)
+        self._loop.add_reader(master_fd, self._drain_output)
+        # set last: the caller still owns (and closes) the fd if this raises
+        self.master_fd = master_fd
         self._tasks.append(asyncio.ensure_future(self._sender()))
 
     async def _spawn(self):
@@ -223,6 +236,9 @@ class Terminal:
                     await self._spawn()
             return
 
+        await self._finish(code)
+
+    async def _finish(self, code: Optional[int]):
         self.completed = True
         self.exitcode = code
         decky.logger.info("[terminal][%s] exited with %s", self.id, code)
@@ -334,13 +350,20 @@ class Terminal:
             except OSError as e:
                 if e.errno != errno.EIO:  # EIO = all slave fds closed
                     decky.logger.warning("[terminal][%s] read failed: %s", self.id, e)
-                self._loop.remove_reader(self.master_fd)
+                self._hangup()
                 break
             if not chunk:
-                self._loop.remove_reader(self.master_fd)
+                self._hangup()
                 break
             budget -= len(chunk)
             self._handle_output(chunk)
+
+    def _hangup(self):
+        self._loop.remove_reader(self.master_fd)
+        # a spawned process ends in _wait_process; an adopted pty has no process to wait for
+        if self.external and not self._closing and not self.completed:
+            self._close_pty()
+            self._tasks.append(asyncio.ensure_future(self._finish(None)))
 
     def _handle_output(self, chunk: bytes):
         bells, title = self._scanner.feed(chunk)
@@ -440,10 +463,13 @@ class Terminal:
     # SERIALIZE ============================================
     def serialize(self) -> dict:
         data = dict(
-            is_started=self.process is not None,
+            is_started=self.process is not None or self.external,
             is_completed=self.completed,
             persistent=self.persistent,
         )
+        if self.external:
+            data["external"] = True
+            data["peer_pid"] = self.peer_pid
         if self.process is not None:
             data["pid"] = self.process.pid
         if self.exitcode is not None:

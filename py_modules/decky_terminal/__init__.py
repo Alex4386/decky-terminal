@@ -14,6 +14,8 @@ from .tmux import Tmux
 from .nato import phoneticize
 
 LOGIN_SHELLS = {"sh", "bash", "zsh", "fish", "dash", "ksh", "mksh"}
+# running terminals adopted through the terminal API (api_server.py)
+MAX_EXTERNAL_TERMINALS = 8
 
 
 class DeckyTerminal:
@@ -21,11 +23,14 @@ class DeckyTerminal:
         self._terminal_sessions: Dict[str, Terminal] = dict()
         self._config_lock = asyncio.Lock()
         self.io_server = None
+        self.api_server = None
+        self._api_lock = asyncio.Lock()
         self.tmux: Optional[Tmux] = None
 
     # LIFECYCLE =============================================
     async def setup(self):
         await self._setup_tmux()
+        await self.sync_api_server()
         try:
             # aiohttp ships with Decky Loader; without it the frontend falls back to Decky events
             from .io_server import IOServer
@@ -41,6 +46,25 @@ class DeckyTerminal:
             decky.logger.exception("[terminal][ERROR] I/O server failed to start: %s", e)
             # release a half-started runner (setup() succeeded, bind failed)
             await server.stop()
+
+    async def sync_api_server(self):
+        """Start or stop the terminal API to match the external_api setting."""
+        async with self._api_lock:
+            wanted = (await self.get_config()).get("external_api", False) is True
+            if wanted and self.api_server is None:
+                from .api_server import APIServer
+
+                server = APIServer(self.adopt_terminal, self.list_terminals)
+                try:
+                    await server.start()
+                    self.api_server = server
+                except Exception as e:
+                    decky.logger.exception("[terminal][ERROR] terminal API failed to start: %s", e)
+                    await server.stop()
+            elif not wanted and self.api_server is not None:
+                # adopted terminals stay; only new attaches stop
+                server, self.api_server = self.api_server, None
+                await server.stop()
 
     async def _setup_tmux(self):
         self.tmux = Tmux.detect(decky.DECKY_PLUGIN_RUNTIME_DIR)
@@ -78,6 +102,10 @@ class DeckyTerminal:
         server, self.io_server = self.io_server, None
         if server is not None:
             await server.stop()
+        async with self._api_lock:
+            server, self.api_server = self.api_server, None
+            if server is not None:
+                await server.stop()
 
     async def uninstall(self, cleanup_delay: float = 60):
         # Decky also calls this before every update: keep the sessions and let a
@@ -129,11 +157,16 @@ class DeckyTerminal:
                 )
 
             config = Common.merge_dict(prev_config, new_config)
-            return await self._write_config(config)
+            result = await self._write_config(config)
+        # applied live, so the toggle needs no plugin reload
+        await self.sync_api_server()
+        return result
 
     async def reset_config(self) -> bool:
         async with self._config_lock:
-            return await self._write_config(dict(__version__=1))
+            result = await self._write_config(dict(__version__=1))
+        await self.sync_api_server()
+        return result
 
     async def get_default_shell(self) -> str:
         config = await self.get_config()
@@ -222,6 +255,27 @@ class DeckyTerminal:
             title=title or phoneticize(terminal_id[0:4]),
             on_bell=self._on_bell,
         )
+
+    async def adopt_terminal(self, master_fd: int, title: str = "", peer_pid: Optional[int] = None) -> str:
+        """Show another process's pty master; on success the terminal owns the fd."""
+        running = sum(1 for t in self._terminal_sessions.values() if t.external and not t.completed)
+        if running >= MAX_EXTERNAL_TERMINALS:
+            raise ValueError("too many external terminals")
+        terminal_id = str(uuid.uuid4())
+        terminal = Terminal(
+            terminal_id,
+            [],
+            env={},
+            cwd="/",
+            title=title or phoneticize(terminal_id[0:4]),
+            on_bell=self._on_bell,
+        )
+        await terminal.adopt(master_fd, peer_pid)
+        self._terminal_sessions[terminal_id] = terminal
+        return terminal_id
+
+    def list_terminals(self) -> List[dict]:
+        return [dict(id=i, title=t.title, external=t.external) for i, t in self._terminal_sessions.items()]
 
     async def remove_terminal(self, terminal_id: str):
         terminal = self._terminal_sessions.pop(terminal_id, None)

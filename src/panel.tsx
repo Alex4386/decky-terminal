@@ -24,6 +24,7 @@ interface TerminalResult {
   is_started: boolean;
   is_completed: boolean;
   title?: string;
+  external?: boolean;
 }
 
 const SidePanel: VFC = ({}) => {
@@ -108,7 +109,7 @@ const SidePanel: VFC = ({}) => {
                   flexGrow: 1,
                 }}
               >
-                { terminal.title ?? terminal.id }
+                { terminal.title ?? terminal.id }{ terminal.external ? ' (external)' : '' }
               </DialogButton>
 
               <IconDialogButton
