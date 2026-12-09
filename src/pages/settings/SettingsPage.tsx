@@ -25,7 +25,7 @@ const SettingsPage: VFC = () => {
     }
 
     const appendConfig = async (config: Record<string, any>) => {
-        const result = await call<[config: Record<string, any>], string[]>("append_config", config);
+        await call<[config: Record<string, any>], boolean>("append_config", config);
         getConfig();
     }
 
@@ -212,24 +212,20 @@ const SettingsPage: VFC = () => {
                         bottomSeparator={"none"} />
                 </div>
             </Focusable>
-            {
-                /*
-                    <Focusable
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                        <div>
-                            <div className={staticClasses.Text}>Use Display</div>
-                            <div className={staticClasses.Label}>Set Display environment variable to allow GUI Applications to run</div>
-                        </div>
-                        <div style={{ minWidth: '200px' }}>
-                            <ToggleField
-                                disabled={false}
-                                checked={config?.use_display ?? false}
-                                onChange={(e) => {setUseDisplay(e)}}
-                                bottomSeparator={"none"} />
-                        </div>
-                    </Focusable>
-                */
-            }
+            <Focusable
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                <div>
+                    <div className={staticClasses.Text}>Use Display (Experimental)</div>
+                    <div className={staticClasses.Label}>Set Display environment variable to allow GUI Applications to run</div>
+                </div>
+                <div style={{ minWidth: '200px' }}>
+                    <ToggleField
+                        disabled={false}
+                        checked={config?.use_display ?? false}
+                        onChange={(e) => {setUseDisplay(e)}}
+                        bottomSeparator={"none"} />
+                </div>
+            </Focusable>
         </Focusable>
     );
   };

@@ -8,7 +8,10 @@
     "watch": "rollup -c -w",
     "local-deploy": "./.vscode/deploy.sh",
     "build-zip": "./.vscode/build.sh",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/frontend/ && python3 -m unittest discover -s tests -t .",
+    "test:frontend": "node --test tests/frontend/",
+    "test:backend": "python3 -m unittest discover -s tests -t . -v",
+    "typecheck": "tsc --noEmit"
   },
   "repository": {
     "type": "git",

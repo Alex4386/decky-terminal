@@ -1,7 +1,6 @@
 import {
   DialogButton,
   GamepadEvent,
-  SteamSpinner,
   TextField,
   Focusable,
   GamepadButton,
@@ -36,7 +35,7 @@ const buildFontFamily = (input: string): string => {
 
 const Terminal: VFC = () => {
   const id = useTerminalId() as string;
-  const [loaded, setLoaded] = useState(false);
+  const [, setLoaded] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [title, setTitle] = useState<string | null>(null);
   const [config, setConfig] = useState<Record<string, any> | null>(null);

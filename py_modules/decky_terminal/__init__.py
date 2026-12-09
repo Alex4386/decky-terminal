@@ -7,7 +7,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-from decky_plugin import DECKY_PLUGIN_SETTINGS_DIR
+from decky import DECKY_PLUGIN_SETTINGS_DIR
 
 from .common import Common
 from .terminal import Terminal
