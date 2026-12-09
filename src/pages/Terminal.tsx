@@ -54,7 +54,6 @@ const Terminal: VFC = () => {
 
   const sendInput = async (input: string) => {
     await call<[terminal_id: string, input: string], void>("send_terminal_input", id, input);
-    console.log('sending Input:', input);
   };
 
   // Skipping xterm's handling of Ctrl+V lets the browser fire a native paste
@@ -177,7 +176,6 @@ const Terminal: VFC = () => {
 
       console.log('Attaching onData handler...');
       xtermOnDataRef.current = xterm.onData((data: string) => {
-        console.log('xterm onData triggered:', data);
         const current = modifiersRef.current;
         if (current.ctrl || current.alt) {
           // modifiers are one-shot: release them after the next input
@@ -205,7 +203,6 @@ const Terminal: VFC = () => {
 
       // Set up event listener for terminal output first
       const unsubscribe = addEventListener<[string]>(`terminal_output#${id}`, function terminalOutput(data) {
-        console.log('Terminal output:', data);
         xterm.write(data);
       });
 

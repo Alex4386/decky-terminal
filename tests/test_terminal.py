@@ -114,6 +114,16 @@ class TerminalTest(unittest.IsolatedAsyncioTestCase):
         await wait_for(lambda: "quiet-2" in output_of("t-1"))
 
 
+class ReplayTest(unittest.IsolatedAsyncioTestCase):
+    async def test_replay_does_not_duplicate_pending_or_split_chars(self):
+        term = Terminal("t-3", ["/bin/true"], env={}, cwd="/")
+        term.subscribe()
+        term._handle_output(b"abc\xe2\x9c")  # queued live, ends mid-character
+        await term.send_current_buffer()
+        term._handle_output(b"\xbb")
+        self.assertEqual("".join(term._pending_out), "abc✻")
+
+
 @unittest.skipIf(shutil.which("bash") is None, "bash not installed")
 class ShutdownTest(unittest.IsolatedAsyncioTestCase):
     async def test_shutdown_kills_background_children_and_closes_pty(self):

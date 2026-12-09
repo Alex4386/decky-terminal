@@ -310,8 +310,12 @@ class Terminal:
 
     async def send_current_buffer(self):
         if self._replay:
-            # the replay may start mid-character after trimming
-            self._queue_output(bytes(self._replay).decode("utf-8", errors="replace"))
+            # pending live output is already in the replay; sending both would duplicate it
+            self._pending_out.clear()
+            # a fresh incremental decoder holds back a trailing partial character,
+            # which the live decoder emits once the rest arrives
+            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+            self._queue_output(decoder.decode(bytes(self._replay)))
 
     # SERIALIZE ============================================
     def serialize(self) -> dict:
