@@ -42,7 +42,7 @@ const ExtraKeys: VFC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleMo
     : { A: { gridRow: 1, gridColumn: 2 }, D: { gridRow: 2, gridColumn: 1 }, B: { gridRow: 2, gridColumn: 2 }, C: { gridRow: 2, gridColumn: 3 } };
 
   return (
-    <Focusable style={container}>
+    <Focusable data-testid="extra-keys" style={container}>
       <div style={group}>
         <IconDialogButton onClick={() => sendKey('\x1b')}>Esc</IconDialogButton>
         {config.extra_keys_tab && <IconDialogButton onClick={() => sendKey('\t')}>Tab</IconDialogButton>}

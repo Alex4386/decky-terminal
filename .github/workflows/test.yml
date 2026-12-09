@@ -53,3 +53,29 @@ jobs:
           name: decky-terminal-${{ steps.zip.outputs.short_sha }}
           path: out/decky-terminal.zip
           if-no-files-found: error
+
+  # Renders the real pages in Chromium with mocked Decky APIs (docs/TESTING.md "UI tests")
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # the fonts the baselines were made with: UI (Liberation Sans for Arial), terminal, Korean, emoji
+      - run: sudo apt-get install -y fonts-dejavu-core fonts-liberation fonts-wqy-zenhei fonts-noto-color-emoji
+      - run: pnpm test:ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screenshots
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore

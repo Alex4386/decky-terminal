@@ -1,0 +1,34 @@
+import { defineConfig } from '@playwright/test';
+
+// UI tests against the browser harness (ui-harness/, docs/TESTING.md "UI tests").
+// PLAYWRIGHT_CHROMIUM=/usr/bin/chromium uses a system browser instead of Playwright's download.
+const PORT = Number(process.env.UI_HARNESS_PORT ?? 4173);
+
+export default defineConfig({
+  testDir: 'tests/ui',
+  snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  expect: {
+    // tolerance for anti-aliasing differences between machines; layout changes move far more pixels
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.2, animations: 'disabled', caret: 'hide' },
+  },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1,
+    colorScheme: 'dark',
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    screenshot: 'on',
+    trace: 'retain-on-failure',
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
+  },
+  projects: [{ name: 'steam-deck', use: { browserName: 'chromium' } }],
+  webServer: {
+    command: `node ui-harness/serve.mjs ${PORT}`,
+    url: `http://127.0.0.1:${PORT}/`,
+    reuseExistingServer: !process.env.CI,
+  },
+});

@@ -14,6 +14,7 @@ pnpm build
 pnpm test             # frontend + backend
 pnpm test:frontend    # node --test tests/frontend/
 pnpm test:backend     # python3 -m unittest discover -s tests -t . -v
+pnpm test:ui          # UI screenshots and layout checks in Chromium (not part of `pnpm test`)
 ```
 
 Decky Loader runs the backend with Python 3.11 and ships aiohttp. To match it
@@ -42,6 +43,7 @@ stripping; tested modules must not import `@decky/*` or React):
 | `io.test.ts` | WebSocket transport: secret only in the subprotocol, open order, 4404, fallback to Decky events, reconnect |
 | `keys.test.ts` | Soft-key sequences, Ctrl/Alt modifiers (#11), cursor modes, Shift+Enter, focus reports, captured input and A/B mapping |
 | `mouse.test.ts` | Wheel accumulation and SGR / SGR-pixel / X10 encoding, pointer-to-cell |
+| `steam_screenshot.test.ts` | `scripts/steam-screenshot.mjs` argument parsing and debug-target choice |
 
 Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` stub):
 
@@ -61,12 +63,113 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 runners: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm` (aarch64, #21). Each
 installs tmux and aiohttp on Python 3.11 and Node 24, then runs typecheck,
 build, and both test suites. The x86_64 leg also runs `pnpm build-zip` and
-uploads the zip as the artifact `decky-terminal-<short sha>`.
+uploads the zip as the artifact `decky-terminal-<short sha>`. A separate `ui`
+job runs the UI tests below.
 
 `.github/workflows/release.yml` runs on `v*.*.*` tags. It fails unless the tag
 is `v` + the `package.json` version, runs the same test workflow, and publishes
 a GitHub release with `decky-terminal.zip`. Versions with a `-` suffix
 (`v1.0.0-rc.1`) are published as prereleases.
+
+### UI tests
+
+The UI tests render the real pages from `src/` (side panel, terminal, settings)
+in Chromium at the Steam Deck's 1280x800, with `@decky/ui` and `@decky/api`
+swapped for browser stand-ins. They are slower than `pnpm test` and need a
+browser, so they run on their own.
+
+```sh
+pnpm exec playwright install chromium   # once; or PLAYWRIGHT_CHROMIUM=/usr/bin/chromium
+pnpm test:ui                            # build the harness, run tests/ui/*.spec.ts
+pnpm test:ui:update                     # rewrite the screenshot baselines
+```
+
+**The harness** (`ui-harness/`) is a separate rollup build
+(`ui-harness/rollup.config.js` -> `ui-harness/dist/harness.js`); the plugin
+bundle `dist/index.js` is built as before and never includes it.
+
+- `mocks/decky-ui.tsx`: every `@decky/ui` export `src/` uses, as plain DOM
+  styled like Game Mode (`steam.css`: dark background, Steam blue toggles,
+  "Motiva Sans"/Arial, the status header and button-hint footer drawn over
+  the page). `TextField` is a class component with `m_elInput` like Steam's;
+  `findModuleExport` finds nothing, so callers take their fallbacks.
+- `mocks/decky-api.ts`: an in-memory backend for the RPCs in `main.py`,
+  Decky events, and recorded toasts. `get_io_endpoint` returns null, so the
+  terminal uses the Decky-events transport. A terminal replays a fixed screen
+  (colored prompt, Korean and emoji, a box-drawing meter) and echoes input.
+  Unknown RPC names throw, so a renamed call fails the tests.
+- `window.__harness` exposes `calls`, `toasts` and `navigations` to the tests.
+
+To look at a page by hand:
+
+```sh
+pnpm ui:build && pnpm ui:serve     # http://127.0.0.1:4173/
+```
+
+| URL parameter | Values |
+|---|---|
+| `page` | `settings` (default), `extrakeys`, `acknowledgement`, `terminal`, `panel` |
+| `config` | URL-encoded JSON merged into `config.json`, e.g. `{"extra_keys":true,"extra_keys_position":"left"}` |
+| `terminal` | `running` (default), `exited`, `missing` |
+| `fullscreen` | `1` presses the fullscreen button once the terminal is connected |
+
+**Scenarios** (`tests/ui/`). Every test fails on a console error or page
+error.
+
+| File | Covers |
+|---|---|
+| `settings.spec.ts` | The 7 section titles and subtitles in order; every row of `settings_rows.ts` in order with its description, control and "From <name>'s fork" line; a toggle writes `append_config`; the reset modal opens and calls `reset_config`; the Extra Keys page |
+| `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one closes the side menu and navigates |
+| `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen; nano/tab keys shown and hidden; shell exited (input dropped); terminal not found; typing echoes |
+
+Layout checks on each terminal scenario: the terminal box is inside the
+viewport; xterm isn't clipped on the right; the blank strip under the last row
+is under one row (plus the rows `terminalSize()` drops on purpose: one in
+fullscreen, three for bottom keys in handheld mode); rows >= 10 and cols >= 60;
+every extra key is on screen or inside an on-screen scroll container; side
+columns don't overlap the terminal. Soft keys send `^C` -> `\x03`,
+`F1` -> `\x1bOP`, and soft Ctrl then Left -> `\x1b[1;5D` through the mock.
+
+**Baselines** live in `tests/ui/__screenshots__/<spec file>/`. After an
+intended UI change run `pnpm test:ui:update`, look at the changed PNGs, and
+commit them with the change. Comparisons allow 1% of pixels to differ
+(anti-aliasing between machines). Text uses fixed fonts so glyphs don't depend
+on what the machine prefers: the harness sets `font_family` to
+`DejaVu Sans Mono, WenQuanYi Zen Hei Mono, Noto Color Emoji` unless a scenario
+overrides it, and the UI falls back from Motiva Sans to Arial (Liberation Sans).
+CI installs `fonts-dejavu-core fonts-liberation fonts-wqy-zenhei
+fonts-noto-color-emoji`; install the same locally before updating baselines.
+If CI still differs (different FreeType/fontconfig), download its
+`*-actual.png` files from the artifact, check them, and commit those.
+
+**CI artifacts.** The `ui` job always uploads `ui-screenshots`, with
+`playwright-report/` (open `index.html`: each test with its screenshot, and
+expected/actual/diff images on failure) and `test-results/` (the final
+screenshot of every test). Reviewers can see how a PR's pages look there
+without a Deck.
+
+**What the mocks can't tell you.** They approximate Steam's styles, not copy
+them: fonts, spacing, focus rings and controller navigation differ, the
+on-screen keyboard isn't there, `Dropdown` is a native select, modals aren't
+Steam's, and the I/O is the Decky-events path, not the private WebSocket. Use
+the screenshots to catch layout regressions and the on-device checklist below
+for how it really looks and feels.
+
+**Real Steam screenshots** (manual, on a device, not CI):
+`scripts/steam-screenshot.mjs` talks to Steam's CEF remote debugger (enable
+Decky > Developer > Allow Remote CEF Debugging) with Node 22+ and no
+dependencies. It navigates with Decky's `DFL.Router` in `SharedJSContext`,
+waits, and captures the Big Picture window to `out/steam-<name>.png`:
+
+```sh
+node scripts/steam-screenshot.mjs --host steamdeck.local --list          # debug targets
+node scripts/steam-screenshot.mjs --host steamdeck.local --settings
+node scripts/steam-screenshot.mjs --host steamdeck.local --terminal <id> # id from the side panel
+node scripts/steam-screenshot.mjs --host steamdeck.local --route /library/home --name library
+```
+
+The debugger port gives full control of Steam to anyone on the network; turn
+it off afterwards, and check screenshots for private data before sharing them.
 
 ## 2. UI/UX test rollout
 

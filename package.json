@@ -11,7 +11,11 @@
     "test": "node --test tests/frontend/ && python3 -m unittest discover -s tests -t .",
     "test:frontend": "node --test tests/frontend/",
     "test:backend": "python3 -m unittest discover -s tests -t . -v",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui-harness && tsc --noEmit -p tests/ui",
+    "ui:build": "rollup -c ui-harness/rollup.config.js",
+    "ui:serve": "node ui-harness/serve.mjs",
+    "test:ui": "pnpm run ui:build && playwright test",
+    "test:ui:update": "pnpm run ui:build && playwright test --update-snapshots"
   },
   "repository": {
     "type": "git",
@@ -33,10 +37,16 @@
   "devDependencies": {
     "@decky/rollup": "^1.0.1",
     "@decky/ui": "^4.10.0",
+    "@playwright/test": "^1.65.2",
+    "@rollup/plugin-commonjs": "^26.0.3",
     "@rollup/plugin-node-resolve": "^16.0.0",
+    "@rollup/plugin-replace": "^5.0.7",
+    "@rollup/plugin-typescript": "^11.1.6",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
     "@types/webpack": "^5.28.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "rollup": "^4.22.5",
     "typescript": "^5.6.2"
   },
