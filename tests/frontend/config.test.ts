@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_CONFIG, EXPERIMENTAL_KEYS, parseFontSize, withDefaults } from '../../src/common/config.ts';
+import { DEFAULT_CONFIG, EXPERIMENTAL_KEYS, parsePositiveInt, withDefaults } from '../../src/common/config.ts';
 
 test('withDefaults returns defaults for junk input', () => {
   for (const raw of [undefined, null, 'x', 42, [1, 2], {}]) {
@@ -31,14 +31,23 @@ test('withDefaults keeps valid values and drops wrong types', () => {
   assert.equal(config.open_terminal_on_create, true);
 });
 
-test('parseFontSize accepts only positive integers', () => {
-  assert.equal(parseFontSize('12'), 12);
-  assert.equal(parseFontSize(16), 16);
+test('parsePositiveInt accepts only positive integers', () => {
+  assert.equal(parsePositiveInt('12'), 12);
+  assert.equal(parsePositiveInt(16), 16);
   for (const v of ['', 'abc', '0', 0, -3, 1.5, NaN, null, undefined]) {
-    assert.equal(parseFontSize(v), null);
+    assert.equal(parsePositiveInt(v), null);
   }
 });
 
 test('experimental keys default to off', () => {
   for (const key of EXPERIMENTAL_KEYS) assert.equal(DEFAULT_CONFIG[key], false);
+});
+
+test('withDefaults falls back to the default scrollback for invalid values', () => {
+  assert.equal(withDefaults({ scrollback: 1000 }).scrollback, 1000);
+  for (const scrollback of [null, '', -5, 0, 'abc']) {
+    assert.equal(withDefaults({ scrollback }).scrollback, DEFAULT_CONFIG.scrollback);
+  }
+  assert.equal(withDefaults({}).unicode11_widths, true);
+  assert.equal(withDefaults({ unicode11_widths: false }).unicode11_widths, false);
 });

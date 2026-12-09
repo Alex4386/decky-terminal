@@ -4,7 +4,7 @@ import {
     Focusable, SteamSpinner, TextField, ToggleField, showModal, staticClasses,
   } from "@decky/ui";
 import { VFC, useEffect, useRef, useState } from "react";
-import { Config, EXPERIMENTAL_KEYS, parseFontSize, withDefaults } from "../../common/config";
+import { Config, EXPERIMENTAL_KEYS, parsePositiveInt, withDefaults } from "../../common/config";
 
 type BoolKey = { [K in keyof Config]: Config[K] extends boolean ? K : never }[keyof Config];
 
@@ -12,7 +12,7 @@ type Row = { label: string; description: string } & (
     | { kind: 'toggle'; key: BoolKey }
     | { kind: 'shell'; key: 'default_shell' }
     | { kind: 'text'; key: 'font_family' }
-    | { kind: 'number'; key: 'font_size' }
+    | { kind: 'number'; key: 'font_size' | 'scrollback' }
 );
 
 const ROWS: Row[] = [
@@ -20,6 +20,8 @@ const ROWS: Row[] = [
     { kind: 'toggle', key: 'login_shell', label: 'Login Shell', description: 'Start the shell as a login shell (-l) so profile files are loaded' },
     { kind: 'text', key: 'font_family', label: 'Font Family', description: 'Change the font of the terminal' },
     { kind: 'number', key: 'font_size', label: 'Font Size', description: 'Change the font size of the terminal' },
+    { kind: 'number', key: 'scrollback', label: 'Scrollback', description: 'Number of lines kept above the screen (default 5000)' },
+    { kind: 'toggle', key: 'unicode11_widths', label: 'Unicode 11 Widths', description: 'Measure emoji and wide symbols like the shell does, so prompts and TUIs stay aligned' },
     { kind: 'toggle', key: 'use_dpad', label: 'DPad Arrowkeys', description: 'Use DPads as arrow key in terminal' },
     { kind: 'toggle', key: 'disable_virtual_keyboard', label: 'Disable Virtual Keyboard', description: "Use if you don't want virtual keyboard to popup when terminal is clicked or keyboard button is pressed" },
     { kind: 'toggle', key: 'handheld_mode', label: 'Handheld Mode', description: 'Enabling this will pre-allocate the area used by virtual keyboard' },
@@ -110,7 +112,7 @@ const SettingsPage: VFC = () => {
                 return <TextField
                     mustBeNumeric={true}
                     value={config[row.key]?.toString() ?? ""}
-                    onChange={(e) => update({ [row.key]: parseFontSize(e.target.value) }, true)} />;
+                    onChange={(e) => update({ [row.key]: parsePositiveInt(e.target.value) }, true)} />;
         }
     };
 

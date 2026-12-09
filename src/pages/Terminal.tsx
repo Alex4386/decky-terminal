@@ -10,50 +10,37 @@ import { call, addEventListener, removeEventListener } from "@decky/api";
 import { VFC, useRef, useState, useEffect } from "react";
 import { IDisposable, Terminal as XTermTerminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { Unicode11Addon } from '@xterm/addon-unicode11';
 import XTermCSS from "../common/xterm_css";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
 import { IconDialogButton } from "../common/components";
 import { Modifiers, applyModifiers, decodeKeySequence, parseCustomKeys } from "../common/keys";
 import { useTerminalId } from "../common/route";
 import { Config, withDefaults } from "../common/config";
-
-// Quote font names (e.g. "FantasqueSansM Nerd Font") so they are valid CSS,
-// and always fall back to a monospace font instead of a proportional one.
-const buildFontFamily = (input: string): string => {
-  const families = input
-    .split(',')
-    .map((name) => name.trim().replace(/^(["'])(.*)\1$/, '$2').trim())
-    .filter((name) => name.length > 0);
-
-  if (!families.includes('monospace')) {
-    families.push('monospace');
-  }
-
-  return families
-    .map((name) => name === 'monospace' ? name : `"${name.replace(/"/g, '\\"')}"`)
-    .join(', ');
-};
+import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
+import { terminalSize } from "../common/fit";
 
 const Terminal: VFC = () => {
   const id = useTerminalId() as string;
-  const [, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [title, setTitle] = useState<string | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
+  const [shellExit, setShellExit] = useState<number | string | null>(null);
   const [openFunctionRow, setOpenFunctionRow] = useState<boolean>(false);
   const [modifiers, setModifiers] = useState<Modifiers>({ ctrl: false, alt: false });
   // onData handler is attached once, so it reads modifiers through a ref
   const modifiersRef = useRef<Modifiers>(modifiers);
+  // input and resize are dropped once the shell is gone
+  const shellEndedRef = useRef(false);
 
-  // Create a ref to hold the xterm instance
   const xtermRef = useRef<XTermTerminal | null>(null);
+  const fitAddonRef = useRef<FitAddon | null>(null);
   const xtermDiv = useRef<HTMLDivElement | null>(null);
   const fakeInputRef = useRef<typeof TextField | null>(null);
-  const eventListenerRef = useRef<Function | null>(null);
-
-  const xtermOnDataRef = useRef<IDisposable | null>(null);
 
   const sendInput = async (input: string) => {
+    if (shellEndedRef.current) return;
     await call<[terminal_id: string, input: string], void>("send_terminal_input", id, input);
   };
 
@@ -72,108 +59,114 @@ const Terminal: VFC = () => {
 
       try {
         const text = await navigator.clipboard.readText();
-        if (text) xterm.paste(text);
+        if (text && xtermRef.current === xterm) xterm.paste(text);
       } catch (e) {
         console.error('clipboard read failed', e);
       }
     }, 100);
   };
 
-  const wrappedConnectIO = async () => {
-    try {
-      await connectIO()
-    } catch(e) {
-      console.error(e)
-    }
-  }
+  const setWindowSize = async (rows: number, cols: number) => {
+    await call<[terminal_id: string, rows: number, cols: number], number>(
+      "change_terminal_window_size",
+      id,
+      rows,
+      cols
+    );
+  };
 
-  const getConfig = async (): Promise<Config> => {
-    const config = withDefaults(await call<[], Record<string, unknown>>("get_config"));
-    setConfig(config);
-    return config;
-  }
+  const fitToScreen = (isFullScreen: boolean, currentConfig: Config) => {
+    const xterm = xtermRef.current;
+    const res = fitAddonRef.current?.proposeDimensions();
+    if (!xterm || !res?.rows || !res.cols) return;
 
-  const updateTitle = async (title: string): Promise<void> => {
-    await call<[terminal_id: string, title: string], boolean>("set_terminal_title", id, title);
-  }
+    const size = terminalSize(res, xterm.options.fontSize ?? 12, isFullScreen, currentConfig);
+    xterm.resize(size.cols, size.rows);
+  };
 
-  const connectIO = async () => {
-    try {
-      console.log('connectIO started');
-      const xterm = xtermRef.current as XTermTerminal;
-      if (!xterm) {
-        throw new Error('xterm not initialized');
-      }
+  const markShellExited = (code: number | string | undefined) => {
+    shellEndedRef.current = true;
+    setShellExit(code ?? 'unknown');
+    setFullScreen(false);
+  };
 
-      console.log('Getting config...');
-      const localConfig = await getConfig()
-      console.log('Config received:', localConfig);
+  // One xterm per terminal id. Every await re-checks session.alive, so an
+  // unmount or id change mid-connect can't leak listeners or touch a disposed xterm.
+  useEffect(() => {
+    const session = { alive: true, subscribed: false, disposables: [] as IDisposable[] };
+    const xterm = new XTermTerminal({
+      allowProposedApi: true,
+      cursorBlink: true,
+      fontFamily: buildFontFamily(DEFAULT_FONT_FAMILY),
+      rows: 10,
+    });
+    const fitAddon = new FitAddon();
+    xterm.loadAddon(fitAddon);
+    xtermRef.current = xterm;
+    fitAddonRef.current = fitAddon;
+    shellEndedRef.current = false;
+    setLoaded(false);
+    setTitle(null);
+    setShellExit(null);
 
-      // First open xterm if not already open
-      if (!xterm.element) {
-        if (!xtermDiv.current) {
-          throw new Error('xtermDiv not available');
-        }
-        console.log('Opening xterm first...');
-        await xterm.open(xtermDiv.current);
-        xterm.write('--- xterm test message ---\r\n');
-      }
+    const listen = <Args extends any[]>(event: string, listener: (...args: Args) => void) => {
+      addEventListener<Args>(event, listener);
+      session.disposables.push({ dispose: () => removeEventListener<Args>(event, listener) });
+    };
 
-      if (localConfig && xterm) {
-        if (localConfig.__version__ === 1) {
-          if (localConfig.font_family?.trim()) {
-            const fontFamily = buildFontFamily(localConfig.font_family);
+    const connectIO = async () => {
+      const localConfig = withDefaults(await call<[], Record<string, unknown>>("get_config"));
+      if (!session.alive) return;
+      setConfig(localConfig);
 
-            // Make sure the font is loaded before xterm measures glyph widths
-            try {
-              await document.fonts.load(`${xterm.options.fontSize ?? 15}px ${fontFamily}`);
-            } catch (e) {
-              console.error('font load failed', e);
-            }
+      if (!xtermDiv.current) throw new Error('xtermDiv not available');
+      xterm.open(xtermDiv.current);
 
-            xterm.options.fontFamily = fontFamily;
+      if (localConfig.__version__ === 1) {
+        if (localConfig.font_family.trim()) {
+          const fontFamily = buildFontFamily(localConfig.font_family);
+
+          // Make sure the font is loaded before xterm measures glyph widths
+          try {
+            await document.fonts.load(`${xterm.options.fontSize ?? 15}px ${fontFamily}`);
+          } catch (e) {
+            console.error('font load failed', e);
           }
+          if (!session.alive) return;
 
-          if (localConfig.font_size) {
-            xterm.options.fontSize = localConfig.font_size;
-          }
+          xterm.options.fontFamily = fontFamily;
         }
 
-        // The loading of the config will resize the terminal
-        // so we need to call fitToScreen again
-        fitToScreen();
+        if (localConfig.font_size) {
+          xterm.options.fontSize = localConfig.font_size;
+        }
+      }
+      xterm.options.scrollback = localConfig.scrollback;
+      if (localConfig.unicode11_widths) {
+        xterm.loadAddon(new Unicode11Addon());
+        xterm.unicode.activeVersion = '11';
       }
 
-      console.log('Getting terminal...');
-      const terminalResult = await call<[terminal_id: string], Record<string, unknown> | null>("get_terminal", id);
+      fitToScreen(false, localConfig);
+
+      // listen before get_terminal so an exit in between is not missed
+      listen<[number]>(`terminal_exit#${id}`, (code) => markShellExited(code));
+
+      const terminalResult = await call<[terminal_id: string], Record<string, any> | null>("get_terminal", id);
+      if (!session.alive) return;
       if (terminalResult === null) {
-        xterm?.write("--- Terminal Not Found ---");
-        window.location.href = '/';
+        xterm.write('\x1b[2m--- Terminal not found. Open it again from the side panel. ---\x1b[0m\r\n');
         return;
       }
-      console.log('Terminal result:', { terminalResult, id });
+      if (terminalResult.title) setTitle(terminalResult.title);
+      if (terminalResult.is_completed) markShellExited(terminalResult.exitcode);
 
-      if ((terminalResult as any)?.title) {
-        const title = (terminalResult as any)?.title;
-        setTitle(title)
-      }
-
-      console.log('Setting up xterm event handlers...');
-      xterm.onTitleChange((title: string) => {
-        console.log('Title changed:', title);
-        setTitle(title)
-        updateTitle(title)
-      });
-
-      // Debug: Log when event handler is attached
-      console.log('Detaching onData handler if it exists...');
-      if (xtermOnDataRef.current) {
-        xtermOnDataRef.current.dispose();
-        xtermOnDataRef.current = null;
-      }
-
-      console.log('Attaching onData handler...');
-      xtermOnDataRef.current = xterm.onData((data: string) => {
+      // the backend parses titles from the output itself
+      session.disposables.push(xterm.onTitleChange((title: string) => setTitle(title)));
+      session.disposables.push(xterm.onResize((e) => {
+        if (!shellEndedRef.current) setWindowSize(e.rows, e.cols).catch((err) => console.error('resize failed', err));
+      }));
+      session.disposables.push(xterm.onData((data: string) => {
         const current = modifiersRef.current;
         if (current.ctrl || current.alt) {
           // modifiers are one-shot: release them after the next input
@@ -183,13 +176,12 @@ const Terminal: VFC = () => {
         }
 
         sendInput(data);
-      });
-      console.log('onData handler attached');
+      }));
 
       // Steam's on-screen keyboard "Paste" button sends Ctrl+V,
       // which xterm.js would otherwise swallow and send as ^V (0x16).
       xterm.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-        if (localConfig?.disable_ctrl_v_paste) return true;
+        if (localConfig.disable_ctrl_v_paste) return true;
 
         if (e.type === 'keydown' && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'v') {
           pasteFromClipboard(xterm);
@@ -198,170 +190,67 @@ const Terminal: VFC = () => {
 
         return true;
       });
+      session.disposables.push({ dispose: () => xterm.attachCustomKeyEventHandler(() => true) });
 
-      // Set up event listener for terminal output first
-      const unsubscribe = addEventListener<[string]>(`terminal_output#${id}`, function terminalOutput(data) {
-        xterm.write(data);
-      });
+      await setWindowSize(xterm.rows, xterm.cols);
+      if (!session.alive) return;
 
-      // Then subscribe to terminal and request initial buffer
-      console.log('Subscribing to terminal...');
-      const res = await call<[terminal_id: string], void>("subscribe_terminal", id);
-      console.log('Terminal subscription:', res);
+      listen<[string]>(`terminal_output#${id}`, (data) => xterm.write(data));
 
-      // Request initial buffer
+      session.subscribed = true;
+      await call<[terminal_id: string], void>("subscribe_terminal", id);
+      // cleanup's unsubscribe may have reached the backend first
+      if (!session.alive) {
+        call<[terminal_id: string], void>("unsubscribe_terminal", id).catch((e) => console.error('unsubscribe error', e));
+        return;
+      }
       await call<[terminal_id: string], void>("send_terminal_buffer", id);
+      if (!session.alive) return;
 
-      eventListenerRef.current = unsubscribe;
-      console.log('Terminal setup complete');
-
-    } catch (error) {
-      console.error('connectIO error:', error);
-      throw error; // Re-throw to be caught by wrappedConnectIO
-    }
-
-    // Set the loaded state to true after xterm is initialized
-    setLoaded(true);
-  };
-
-  // Initialize xterm and set up size handling
-  const initializeTerminal = async () => {
-    console.log('Initializing terminal...');
-    const xterm = xtermRef.current as XTermTerminal;
-    if (!xterm) {
-      console.error('No xterm instance available');
-      return;
-    }
-
-    const div = xtermDiv.current;
-    if (!div) {
-      console.error('No terminal div available');
-      return;
-    }
-    
-    // 1. Set up FitAddon first so it's ready when terminal opens
-    console.log('Setting up FitAddon...');
-    const fitAddon = new FitAddon();
-    xterm.loadAddon(fitAddon);
-    
-    // 2. Open terminal and verify it's ready
-    console.log('Opening xterm...');
-    await xterm.open(div);
-    console.log('xterm opened, element:', xterm.element);
-    
-    // 3. Configure initial size and focus
-    console.log('Configuring terminal size...');
-    fitToScreen(); // This uses FitAddon to calculate proper dimensions
-    
-    // 4. Set up resize handler BEFORE setting window size to avoid race condition
-    xterm.onResize((e) => {
-      console.log('Terminal resized:', e.rows, e.cols);
-      setWindowSize(e.rows, e.cols);
-    });
-    
-    // 5. Set initial window size
-    await setWindowSize(xterm.rows, xterm.cols);
-    
-    // 6. Focus terminal after everything is set up
-    xterm.focus();
-    console.log('Terminal initialization complete');
-    
-    if (fakeInputRef.current) {
-      const inputBox = (fakeInputRef.current as any).m_elInput as HTMLInputElement;
-      if (inputBox.tabIndex !== -1) {
-        inputBox.tabIndex = -1;
-        inputBox.addEventListener("click", () => {
-          setFocusToTerminal();
-        })
-      }
-    }
-  };
-
-  // First effect creates xterm instance
-  useEffect(() => {
-    console.log('Creating xterm instance');
-    const xterm = new XTermTerminal({
-      //scrollback: 0,
-      allowProposedApi: true,
-      cursorBlink: true,
-
-      rows: 10,
-    });
-
-    console.log('XTermTerminal instance created');
-    xtermRef.current = xterm;
-
-    return () => {
-      // Dispose xterm instance when component is unmounted
-      if (xtermRef.current) {
-        xtermRef.current.dispose();
-        xtermRef.current = null;
-      }
-    }
-  }, []);
-
-
-  // Track initialization state
-  const initializedRef = useRef(false);
-  const initializedIdRef = useRef("");
-
-  // For handling 
-  useEffect(() => {
-    const connectTerminal = async () => {
-      console.log('Checking initialization state:', initializedRef.current);
-      if (initializedRef.current) {
-        if (id === initializedIdRef.current) {
-          console.log('Terminal already initialized');
-          return;
+      xterm.focus();
+      if (fakeInputRef.current) {
+        const inputBox = (fakeInputRef.current as any).m_elInput as HTMLInputElement;
+        if (inputBox.tabIndex !== -1) {
+          inputBox.tabIndex = -1;
+          inputBox.addEventListener("click", () => {
+            setFocusToTerminal();
+          })
         }
+      }
 
-        console.log('Terminal already initialized with different ID, reinitializing...');
-      }
-      
-      console.log('Checking refs:', { xtermRef: !!xtermRef.current, xtermDiv: !!xtermDiv.current });
-      if (xtermRef.current && xtermDiv.current) {
-        console.log('Both refs ready, initializing terminal...');
-        initializedRef.current = true;
-        initializedIdRef.current = id;
-        await initializeTerminal();
-        await wrappedConnectIO();
-      }
+      setLoaded(true);
     };
-    connectTerminal();
 
-    // Clean up function for handling unmount
+    connectIO().catch((e) => console.error('connectIO error:', e));
+
     return () => {
-      // Clean up event listener
-      if (eventListenerRef.current) {
-        removeEventListener(`terminal_output#${id}`, eventListenerRef.current as any);
-        eventListenerRef.current = null;
+      session.alive = false;
+      session.disposables.forEach((d) => d.dispose());
+      if (session.subscribed) {
+        call<[terminal_id: string], void>("unsubscribe_terminal", id)
+          .catch((e) => console.error('unsubscribe error', e));
       }
-
-      try {
-        // Unsubscribe from terminal
-        call<[terminal_id: string], void>("unsubscribe_terminal", id);
-      } catch(e) {
-        console.error('unregister error', e)
+      xterm.dispose();
+      if (xtermRef.current === xterm) {
+        xtermRef.current = null;
+        fitAddonRef.current = null;
       }
-
-      if (xtermRef.current) {
-        // first clear the xterm
-        xtermRef.current.clear();
-      }
-
-      setFullScreen(false)
+      setFullScreen(false);
     };
-  }, [id, xtermRef.current, xtermDiv.current]);
+  }, [id]);
 
-
-  const setWindowSize = async (rows: number, cols: number) => {
-    await call<[terminal_id: string, rows: number, cols: number], number>(
-      "change_terminal_window_size",
-      id,
-      rows,
-      cols
-    );
-  }
+  // Refit after React applied the padding for the current config/fullscreen state.
+  useEffect(() => {
+    if (!loaded || !config) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        fitToScreen(fullScreen, config);
+      } catch (e) {
+        console.error(e);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loaded, config, fullScreen]);
 
   const openKeyboard = () => {
     if (config?.disable_virtual_keyboard) {
@@ -393,48 +282,8 @@ const Terminal: VFC = () => {
     }, 100)
   }
 
-  // Track FitAddon instance globally so we don't create multiple instances
-  const fitAddonRef = useRef<FitAddon | null>(null);
-
-  const fitToScreen = (_fullScreen?: boolean) => {
-    const isFullScreen = _fullScreen === undefined ? fullScreen : _fullScreen;
-    
-    if (xtermRef.current) {
-      const xterm = xtermRef.current;
-
-      // Use existing FitAddon or create new one
-      if (!fitAddonRef.current) {
-        console.log('Creating new FitAddon');
-        fitAddonRef.current = new FitAddon();
-        xterm.loadAddon(fitAddonRef.current);
-      }
-
-      const res = fitAddonRef.current.proposeDimensions();
-      if (res?.rows && res.cols) {
-        const fontSize = xterm.options.fontSize ?? 12;
-        const colOffset = (Math.ceil(30 / fontSize));
-        const newCols = isFullScreen ? res.cols - colOffset : res.cols + colOffset;
-        let newRows = isFullScreen ? res.rows - 1 : res.rows;
-
-        if (config?.extra_keys) {
-          newRows -= 3;
-        }
-        
-        console.log('Resizing terminal:', {newCols, newRows, isFullScreen});
-        xterm.resize(newCols, newRows);
-      }
-    }
-  }
-
   const startFullScreen = () => {
-    setFullScreen(true);
-    setTimeout(() => {
-      try {
-        fitToScreen(true)
-      } catch(e) {
-        console.error(e)
-      }
-    }, 0);
+    if (!shellEndedRef.current) setFullScreen(true);
   }
 
   const gamepadHandler = (evt: GamepadEvent) => {
@@ -473,7 +322,8 @@ const Terminal: VFC = () => {
   }
 
   const getPadding = () => {
-    let amount = 5;
+    // fullscreen leaves room for the "Exit fullscreen" button
+    let amount = fullScreen ? 7 : 5;
     if (!fullScreen) {
       amount += 6;
     }
@@ -507,7 +357,10 @@ const Terminal: VFC = () => {
         <XTermCSS />
         {
           (!fullScreen) ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem'}}>
-            <h1 style={{ margin: '1rem 0', whiteSpace: 'nowrap', overflowX: 'hidden', textOverflow: 'ellipsis' }}>{title}</h1>
+            <h1 style={{ margin: '1rem 0', whiteSpace: 'nowrap', overflowX: 'hidden', textOverflow: 'ellipsis' }}>
+              {title}
+              {shellExit !== null && <span role="status" className={staticClasses.Label}> Shell exited ({shellExit}). Use Back to leave.</span>}
+            </h1>
             <Focusable style={{ fontSize: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
               {
                 !config?.disable_virtual_keyboard ? 
@@ -516,7 +369,7 @@ const Terminal: VFC = () => {
               }
               <DialogButton style={{ minWidth: '1rem' }} onClick={startFullScreen}><FaExpand /></DialogButton>
             </Focusable>
-          </div> : <div></div>
+          </div> : <DialogButton style={{ minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={() => setFullScreen(false)}>Exit fullscreen</DialogButton>
         }
         
         {
