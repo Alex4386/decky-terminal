@@ -1,13 +1,13 @@
 {
   "name": "decky-terminal",
-  "version": "0.5.3",
+  "version": "1.0.0",
   "type": "module",
   "description": "A long-awaited terminal plugin that turns your steamdeck into Linux battlestation.",
   "scripts": {
     "build": "rollup -c",
     "watch": "rollup -c -w",
     "local-deploy": "./.vscode/deploy.sh",
-    "build-zip": "./.vscode/build.sh",
+    "build-zip": "./scripts/build-zip.sh",
     "test": "node --test tests/frontend/ && python3 -m unittest discover -s tests -t .",
     "test:frontend": "node --test tests/frontend/",
     "test:backend": "python3 -m unittest discover -s tests -t . -v",
