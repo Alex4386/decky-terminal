@@ -53,12 +53,12 @@ const SidePanel: VFC = ({}) => {
     const id = await call<[], string | null>("create_terminal");
     if (!id) return;
 
+    // refresh either way: the panel stays mounted, so the list would be stale on next open
+    getTerminals();
     const config = withDefaults(await call<[], Record<string, unknown>>("get_config"));
     if (config.open_terminal_on_create) {
       Router.CloseSideMenus();
       navigateToTerminal(id);
-    } else {
-      await getTerminals();
     }
   }
 

@@ -91,10 +91,10 @@ class Plugin:
         except:
             return False
 
-    async def get_config(self) -> str:
+    async def get_config(self) -> dict:
         return await Plugin.decky_terminal.get_config()
 
-    async def append_config(self, config: dict) -> str:
+    async def append_config(self, config: dict) -> bool:
         return await Plugin.decky_terminal.append_config(config)
 
     async def reset_config(self) -> bool:
