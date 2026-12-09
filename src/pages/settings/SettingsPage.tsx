@@ -1,234 +1,142 @@
 import { call } from "@decky/api";
 import {
-    Dropdown,
-    Focusable, SteamSpinner, TextField, ToggleField, staticClasses,
+    ConfirmModal, DialogButton, Dropdown,
+    Focusable, SteamSpinner, TextField, ToggleField, showModal, staticClasses,
   } from "@decky/ui";
-import { VFC, useEffect, useState } from "react";
-  
+import { VFC, useEffect, useRef, useState } from "react";
+import { Config, EXPERIMENTAL_KEYS, parseFontSize, withDefaults } from "../../common/config";
+
+type BoolKey = { [K in keyof Config]: Config[K] extends boolean ? K : never }[keyof Config];
+
+type Row = { label: string; description: string } & (
+    | { kind: 'toggle'; key: BoolKey }
+    | { kind: 'shell'; key: 'default_shell' }
+    | { kind: 'text'; key: 'font_family' }
+    | { kind: 'number'; key: 'font_size' }
+);
+
+const ROWS: Row[] = [
+    { kind: 'shell', key: 'default_shell', label: 'Default Shell', description: 'Change the default shell of the terminal' },
+    { kind: 'toggle', key: 'login_shell', label: 'Login Shell', description: 'Start the shell as a login shell (-l) so profile files are loaded' },
+    { kind: 'text', key: 'font_family', label: 'Font Family', description: 'Change the font of the terminal' },
+    { kind: 'number', key: 'font_size', label: 'Font Size', description: 'Change the font size of the terminal' },
+    { kind: 'toggle', key: 'use_dpad', label: 'DPad Arrowkeys', description: 'Use DPads as arrow key in terminal' },
+    { kind: 'toggle', key: 'disable_virtual_keyboard', label: 'Disable Virtual Keyboard', description: "Use if you don't want virtual keyboard to popup when terminal is clicked or keyboard button is pressed" },
+    { kind: 'toggle', key: 'handheld_mode', label: 'Handheld Mode', description: 'Enabling this will pre-allocate the area used by virtual keyboard' },
+    { kind: 'toggle', key: 'extra_keys', label: 'Enable Extra keys', description: 'Add a row for arrow keys, Ctrl+C,D,Z, modifiers and custom keys' },
+    { kind: 'toggle', key: 'disable_ctrl_v_paste', label: 'Send Ctrl+V to Terminal', description: 'Send ^V to the terminal instead of pasting (disables Paste button on virtual keyboard)' },
+    { kind: 'toggle', key: 'open_terminal_on_create', label: 'Open New Terminals', description: 'Open a terminal right after adding it from the side panel' },
+    { kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },
+];
+
+const isExperimental = (row: Row) => EXPERIMENTAL_KEYS.includes(row.key);
 
 const SettingsPage: VFC = () => {
-    const [config, setConfig] = useState<Record<string, any> | null>(null);
+    const [config, setConfig] = useState<Config | null>(null);
     const [shells, setShells] = useState<string[]>([]);
+    const pendingRef = useRef<Partial<Config>>({});
+    const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const getShells = async () => {
-        try {
-            const shells = await call<[], string[]>("get_shells");
-            setShells(shells);
-        } catch(e) {
-            setShells(["/bin/bash"])
+    const flush = () => {
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        const pending = pendingRef.current;
+        pendingRef.current = {};
+        if (Object.keys(pending).length > 0) {
+            call<[config: Partial<Config>], boolean>("append_config", pending);
         }
-    }
+    };
 
-    const getConfig = async () => {
-        const result = await call<[], string[]>("get_config");
-        setConfig(result);
-    }
-
-    const appendConfig = async (config: Record<string, any>) => {
-        await call<[config: Record<string, any>], boolean>("append_config", config);
-        getConfig();
-    }
-
-    const setShell = async (shell: string) => {
-        await call<[shell: string], string[]>("set_default_shell", shell);
-        setConfig({
-            ...config,
-            default_shell: shell,
-        });
-    }
-
-    const setFont = async (fontFamily: string) => {
-        await appendConfig({
-            font_family: fontFamily,
-        })
-    }
-
-    const setFontSize = async (_fontSize: number|string) => {
-        let fontSize: number | string = "";
-        if (typeof _fontSize === 'string') {
-            try { fontSize = parseInt(_fontSize as string, 10) } catch(e) {}
-        }
-
-        await appendConfig({
-            font_size: fontSize,
-        })
-    }
-
-    const setUseDpad = async (dpad: boolean) => {
-        await appendConfig({
-            use_dpad: dpad,
-        })
-    }
-
-    const setDisableVirtualKeyboard = async (disabled: boolean) => {
-        await appendConfig({
-            disable_virtual_keyboard: disabled,
-        })
-    }
-
-    const setHandheld = async (enabled: boolean) => {
-        await appendConfig({
-            handheld_mode: enabled,
-        })
-    }
-
-    const setExtraKeys = async (enabled: boolean) => {
-        await appendConfig({
-            extra_keys: enabled,
-        })
-    }
-
-    const setDisableCtrlVPaste = async (disabled: boolean) => {
-        await appendConfig({
-            disable_ctrl_v_paste: disabled,
-        })
-    }
-
-    const setUseDisplay = async (enabled: boolean) => {
-        await appendConfig({
-            use_display: enabled,
-        })
-    }
+    // Optimistic: the UI updates immediately, text fields are written debounced
+    const update = (patch: Partial<Config>, debounce = false) => {
+        setConfig((prev) => prev && { ...prev, ...patch });
+        pendingRef.current = { ...pendingRef.current, ...patch };
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        if (debounce) saveTimerRef.current = setTimeout(flush, 500);
+        else flush();
+    };
 
     useEffect(() => {
-        if (!shells || shells.length === 0) getShells();
-        if (!config) getConfig();
+        (async () => {
+            setConfig(withDefaults(await call<[], Record<string, unknown>>("get_config")));
+        })();
+        (async () => {
+            try {
+                setShells(await call<[], string[]>("get_shells"));
+            } catch (e) {
+                setShells(["/bin/bash"]);
+            }
+        })();
 
-        return () => {
+        return flush;
+    }, []);
+
+    const resetToDefaults = () => {
+        showModal(
+            <ConfirmModal
+                strTitle="Reset to defaults"
+                strDescription="This resets every Decky Terminal setting, including custom keys."
+                strOKButtonText="Reset"
+                bDestructiveWarning={true}
+                onOK={async () => {
+                    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+                    pendingRef.current = {};
+                    await call<[], boolean>("reset_config");
+                    setConfig(withDefaults(await call<[], Record<string, unknown>>("get_config")));
+                }} />
+        );
+    };
+
+    const renderControl = (row: Row, config: Config) => {
+        switch (row.kind) {
+            case 'toggle':
+                return <ToggleField
+                    checked={config[row.key]}
+                    onChange={(value) => update({ [row.key]: value })}
+                    bottomSeparator={"none"} />;
+            case 'shell':
+                return <Dropdown
+                    selectedOption={config.default_shell}
+                    onChange={(e) => update({ default_shell: e.data })}
+                    rgOptions={[
+                        { label: 'Login shell (default)', data: '' },
+                        ...shells.map((n) => ({ label: n, data: n })),
+                    ]} />;
+            case 'text':
+                return <TextField
+                    value={config[row.key]}
+                    onChange={(e) => update({ [row.key]: e.target.value }, true)} />;
+            case 'number':
+                return <TextField
+                    mustBeNumeric={true}
+                    value={config[row.key]?.toString() ?? ""}
+                    onChange={(e) => update({ [row.key]: parseFontSize(e.target.value) }, true)} />;
         }
-    })
+    };
+
+    const renderRow = (row: Row, config: Config) => (
+        <Focusable
+            key={row.key}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+            <div>
+                <div className={staticClasses.Text}>{row.label}{isExperimental(row) ? " (Experimental)" : ""}</div>
+                <div className={staticClasses.Label}>{row.description}</div>
+            </div>
+            <div style={{ minWidth: row.kind === 'shell' ? '150px' : '200px' }}>
+                {renderControl(row, config)}
+            </div>
+        </Focusable>
+    );
 
     if (!config) return <SteamSpinner />;
     return (
         <Focusable style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexDirection: 'column'}}>
-            <Focusable
-                style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Default Shell</div>
-                    <div className={staticClasses.Label}>Change the default shell of the terminal</div>
-                </div>
-                <div style={{ minWidth: '150px' }}>
-                    <Dropdown
-                        disabled={false}
-                        selectedOption={config && config.default_shell ? config.default_shell : shells[0]}
-                        onChange={(e) => {setShell(e.data)}}
-                        rgOptions={shells.map((n) => ({ label: n, data: n }))} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Font Family</div>
-                    <div className={staticClasses.Label}>Change the font of the terminal</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <TextField
-                        disabled={false}
-                        value={config?.font_family ?? ""}
-                        onChange={(e) => {setFont(e.target.value)}} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Font Size</div>
-                    <div className={staticClasses.Label}>Change the font size of the terminal</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <TextField
-                        disabled={false}
-                        mustBeNumeric={true}
-                        value={config?.font_size ?? ""}
-                        onChange={(e) => {setFontSize(e.target.value)}} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>DPad Arrowkeys</div>
-                    <div className={staticClasses.Label}>Use DPads as arrow key in terminal</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <ToggleField
-                        disabled={false}
-                        checked={config?.use_dpad ?? false}
-                        onChange={(e) => {setUseDpad(e)}}
-                        bottomSeparator={"none"} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Disable Virtual Keyboard</div>
-                    <div className={staticClasses.Label}>Use if you don't want virtual keyboard to popup when terminal is clicked or keyboard button is pressed</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <ToggleField
-                        disabled={false}
-                        checked={config?.disable_virtual_keyboard ?? false}
-                        onChange={(e) => {setDisableVirtualKeyboard(e)}}
-                        bottomSeparator={"none"} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Handheld Mode</div>
-                    <div className={staticClasses.Label}>Enabling this will pre-allocate the area used by virtual keyboard</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <ToggleField
-                        disabled={false}
-                        checked={config?.handheld_mode ?? false}
-                        onChange={(e) => {setHandheld(e)}}
-                        bottomSeparator={"none"} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Enable Extra keys</div>
-                    <div className={staticClasses.Label}>Add a row for arrow keys, Ctrl+C,D,Z, modifiers and custom keys</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <ToggleField
-                        disabled={false}
-                        checked={config?.extra_keys ?? false}
-                        onChange={(e) => {setExtraKeys(e)}}
-                        bottomSeparator={"none"} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Send Ctrl+V to Terminal</div>
-                    <div className={staticClasses.Label}>Send ^V to the terminal instead of pasting (disables Paste button on virtual keyboard)</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <ToggleField
-                        disabled={false}
-                        checked={config?.disable_ctrl_v_paste ?? false}
-                        onChange={(e) => {setDisableCtrlVPaste(e)}}
-                        bottomSeparator={"none"} />
-                </div>
-            </Focusable>
-            <Focusable
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                <div>
-                    <div className={staticClasses.Text}>Use Display (Experimental)</div>
-                    <div className={staticClasses.Label}>Set Display environment variable to allow GUI Applications to run</div>
-                </div>
-                <div style={{ minWidth: '200px' }}>
-                    <ToggleField
-                        disabled={false}
-                        checked={config?.use_display ?? false}
-                        onChange={(e) => {setUseDisplay(e)}}
-                        bottomSeparator={"none"} />
-                </div>
-            </Focusable>
+            {ROWS.filter((row) => !isExperimental(row)).map((row) => renderRow(row, config))}
+            <div className={staticClasses.PanelSectionTitle}>Experimental</div>
+            {ROWS.filter(isExperimental).map((row) => renderRow(row, config))}
+            <DialogButton onClick={resetToDefaults}>Reset to defaults</DialogButton>
         </Focusable>
     );
   };
-  
+
   export default SettingsPage;
-  

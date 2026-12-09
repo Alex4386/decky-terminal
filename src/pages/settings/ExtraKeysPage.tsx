@@ -25,26 +25,34 @@ const describeSequence = (send: string): string => {
 const ExtraKeysPage: VFC = () => {
     const [customKeys, setCustomKeys] = useState<CustomKey[] | null>(null);
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pendingKeysRef = useRef<CustomKey[] | null>(null);
+
+    const flush = () => {
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        if (pendingKeysRef.current) {
+            call<[config: Record<string, unknown>], boolean>("append_config", { custom_keys: pendingKeysRef.current });
+            pendingKeysRef.current = null;
+        }
+    };
 
     useEffect(() => {
         (async () => {
-            const config = await call<[], Record<string, any>>("get_config");
+            const config = await call<[], Record<string, unknown>>("get_config");
             setCustomKeys(parseCustomKeys(config?.custom_keys));
         })();
 
-        return () => {
-            if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        }
+        // save edits made just before leaving the page instead of dropping them
+        return flush;
     }, []);
 
     // Debounced so typing in a field doesn't write the config on every keystroke
     const updateKeys = (keys: CustomKey[]) => {
         setCustomKeys(keys);
+        pendingKeysRef.current = keys;
 
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => {
-            call<[config: Record<string, any>], boolean>("append_config", { custom_keys: keys });
-        }, 500);
+        saveTimerRef.current = setTimeout(flush, 500);
     };
 
     const updateKey = (index: number, key: Partial<CustomKey>) => {

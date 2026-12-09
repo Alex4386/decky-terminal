@@ -1,0 +1,59 @@
+// type-only: node --test can't resolve the extensionless runtime import
+import type { CustomKey } from './keys';
+
+// Mirrors config.json, read by the backend with config.get(key, default).
+export interface Config {
+  __version__: number;
+  default_shell: string; // "" = backend picks the login shell
+  login_shell: boolean;
+  font_family: string;
+  font_size: number | null; // null = xterm default
+  use_dpad: boolean;
+  disable_virtual_keyboard: boolean;
+  handheld_mode: boolean;
+  extra_keys: boolean;
+  custom_keys: CustomKey[];
+  disable_ctrl_v_paste: boolean;
+  open_terminal_on_create: boolean;
+  use_display: boolean;
+}
+
+export const DEFAULT_CONFIG: Config = {
+  __version__: 1,
+  default_shell: '',
+  login_shell: true,
+  font_family: '',
+  font_size: null,
+  use_dpad: false,
+  disable_virtual_keyboard: false,
+  handheld_mode: false,
+  extra_keys: false,
+  custom_keys: [],
+  disable_ctrl_v_paste: false,
+  open_terminal_on_create: true,
+  use_display: false,
+};
+
+// Shown in the settings "Experimental" section; must default to off.
+export const EXPERIMENTAL_KEYS: ReadonlyArray<keyof Config> = ['use_display'];
+
+// Positive integer font size, or null for anything else ("", "abc", 0, NaN).
+export const parseFontSize = (value: unknown): number | null => {
+  const n = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+// Fill in defaults and drop values of the wrong type, so a hand-edited or old config.json can't break the UI.
+export const withDefaults = (raw: unknown): Config => {
+  const src: Record<string, unknown> = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const config: Record<string, unknown> = { ...DEFAULT_CONFIG };
+  for (const key of Object.keys(DEFAULT_CONFIG)) {
+    if (typeof src[key] === typeof config[key]) config[key] = src[key];
+  }
+  config.font_size = parseFontSize(src.font_size);
+  // same check as parseCustomKeys() in keys.ts
+  config.custom_keys = Array.isArray(src.custom_keys)
+    ? src.custom_keys.filter((k) => typeof k?.label === 'string' && typeof k?.send === 'string')
+    : [];
+  return config as unknown as Config;
+};

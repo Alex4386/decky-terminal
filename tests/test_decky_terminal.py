@@ -30,6 +30,11 @@ class ConfigTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({k: config[k] for k in config if k.startswith("k")}, {"k%d" % i: i for i in range(10)})
         self.assertFalse(os.path.exists(self.path + ".tmp"))
 
+    async def test_reset_config_drops_every_key(self):
+        await self.dt.append_config({"font_size": 14, "custom_keys": [{"label": "q", "send": "q"}]})
+        self.assertTrue(await self.dt.reset_config())
+        self.assertEqual(await self.dt.get_config(), {"__version__": 1})
+
 
 class LoginEnvTest(unittest.TestCase):
     def test_clean_env(self):

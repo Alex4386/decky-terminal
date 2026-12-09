@@ -15,6 +15,7 @@ import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft,
 import { IconDialogButton } from "../common/components";
 import { Modifiers, applyModifiers, decodeKeySequence, parseCustomKeys } from "../common/keys";
 import { useTerminalId } from "../common/route";
+import { Config, withDefaults } from "../common/config";
 
 // Quote font names (e.g. "FantasqueSansM Nerd Font") so they are valid CSS,
 // and always fall back to a monospace font instead of a proportional one.
@@ -38,7 +39,7 @@ const Terminal: VFC = () => {
   const [, setLoaded] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [title, setTitle] = useState<string | null>(null);
-  const [config, setConfig] = useState<Record<string, any> | null>(null);
+  const [config, setConfig] = useState<Config | null>(null);
   const [openFunctionRow, setOpenFunctionRow] = useState<boolean>(false);
   const [modifiers, setModifiers] = useState<Modifiers>({ ctrl: false, alt: false });
   // onData handler is attached once, so it reads modifiers through a ref
@@ -86,14 +87,14 @@ const Terminal: VFC = () => {
     }
   }
 
-  const getConfig = async (): Promise<Record<string, any>|undefined> => {
-    const config = await call<[], string[]>("get_config");
+  const getConfig = async (): Promise<Config> => {
+    const config = withDefaults(await call<[], Record<string, unknown>>("get_config"));
     setConfig(config);
     return config;
   }
 
   const updateTitle = async (title: string): Promise<void> => {
-    await call<[terminal_id: string, title: string], string[]>("set_terminal_title", id, title);
+    await call<[terminal_id: string, title: string], boolean>("set_terminal_title", id, title);
   }
 
   const connectIO = async () => {
@@ -134,10 +135,7 @@ const Terminal: VFC = () => {
           }
 
           if (localConfig.font_size) {
-            const fs = parseInt(localConfig.font_size);
-            if (!isNaN(fs) && fs > 0) {
-              xterm.options.fontSize = fs;
-            }
+            xterm.options.fontSize = localConfig.font_size;
           }
         }
 
@@ -147,7 +145,7 @@ const Terminal: VFC = () => {
       }
 
       console.log('Getting terminal...');
-      const terminalResult = await call<[terminal_id: string], number>("get_terminal", id);
+      const terminalResult = await call<[terminal_id: string], Record<string, unknown> | null>("get_terminal", id);
       if (terminalResult === null) {
         xterm?.write("--- Terminal Not Found ---");
         window.location.href = '/';

@@ -97,6 +97,9 @@ class Plugin:
     async def append_config(self, config: dict) -> str:
         return await Plugin.decky_terminal.append_config(config)
 
+    async def reset_config(self) -> bool:
+        return await Plugin.decky_terminal.reset_config()
+
     async def get_shells(self) -> str:
         return await Plugin.decky_terminal.get_shells()
 

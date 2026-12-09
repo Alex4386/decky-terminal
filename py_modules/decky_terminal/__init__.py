@@ -69,6 +69,10 @@ class DeckyTerminal:
             config = Common.merge_dict(prev_config, new_config)
             return await self._write_config(config)
 
+    async def reset_config(self) -> bool:
+        async with self._config_lock:
+            return await self._write_config(dict(__version__=1))
+
     async def get_default_shell(self) -> str:
         config = await self.get_config()
         shell = config.get("default_shell")
