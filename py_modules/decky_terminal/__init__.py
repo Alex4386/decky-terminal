@@ -95,6 +95,11 @@ class DeckyTerminal:
         return self.io_server.endpoint() if self.io_server is not None else None
 
     async def unload(self):
+        # API first: an attach during the shutdown below would leak its terminal
+        async with self._api_lock:
+            server, self.api_server = self.api_server, None
+            if server is not None:
+                await server.stop()
         # persistent sessions are only detached and keep running
         terminals = list(self._terminal_sessions.values())
         self._terminal_sessions.clear()
@@ -102,10 +107,6 @@ class DeckyTerminal:
         server, self.io_server = self.io_server, None
         if server is not None:
             await server.stop()
-        async with self._api_lock:
-            server, self.api_server = self.api_server, None
-            if server is not None:
-                await server.stop()
 
     async def uninstall(self, cleanup_delay: float = 60):
         # Decky also calls this before every update: keep the sessions and let a

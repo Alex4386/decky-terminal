@@ -113,6 +113,27 @@ class APIServerTest(unittest.IsolatedAsyncioTestCase):
             os.close(master)
             os.close(slave)
 
+    async def test_unload_stops_api_before_terminals(self):
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, slave)
+        try:
+            self.assertTrue((await self.call({"op": "attach"}, [master]))["ok"])
+        finally:
+            os.close(master)
+        terminal = self.dt.get_terminal(self.dt.get_terminal_ids()[0])
+        seen = []
+        shutdown = terminal.shutdown
+
+        async def record(**kwargs):
+            # no attach may land while terminals shut down, or it is never closed
+            seen.append(self.dt.api_server)
+            await shutdown(**kwargs)
+
+        terminal.shutdown = record
+        await self.dt.unload()
+        self.assertEqual(seen, [None])
+        self.assertFalse(os.path.exists(self.path))
+
     async def test_external_terminal_cap(self):
         slaves = []
         try:
