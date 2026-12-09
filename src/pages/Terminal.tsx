@@ -47,6 +47,8 @@ const GAMEPAD_KEYS: Partial<Record<number, string>> = {
 };
 // Holding B this long releases capture instead of sending Esc (gamepad_ab_keys)
 const RELEASE_HOLD_MS = 700;
+// isPageActive warns once when it has to guess from page visibility
+let warnedNoRouter = false;
 
 const Terminal: VFC = () => {
   const id = useTerminalId() as string;
@@ -135,6 +137,10 @@ const Terminal: VFC = () => {
     if (!page || page.ownerDocument.visibilityState === 'hidden') return false;
     const path = routerPath();
     if (path !== undefined) return parseTerminalIdFromPath(path) === id;
+    if (!warnedNoRouter) {
+      warnedNoRouter = true;
+      console.warn('Decky Terminal: Steam router state unavailable; using page visibility for capture_input');
+    }
     return page.isConnected && page.getClientRects().length > 0 && getComputedStyle(page).visibility !== 'hidden';
   };
 
