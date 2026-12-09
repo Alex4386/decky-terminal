@@ -101,6 +101,9 @@ def legacy_env(use_display: bool = False) -> Dict[str, str]:
     env = dict(os.environ)
     # unsupported since decky-loader v3.1.10
     env.pop("LD_LIBRARY_PATH", None)
+    # tmux socket path and nesting must match the clean env (Tmux.server_exists assumes /tmp)
+    for key in ("TMUX", "TMUX_PANE", "TMUX_TMPDIR"):
+        env.pop(key, None)
     env["TERM"] = "xterm-256color"
     env["XDG_RUNTIME_DIR"] = f"/run/user/{os.getuid()}"
     if use_display:

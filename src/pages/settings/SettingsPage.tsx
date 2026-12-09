@@ -114,7 +114,7 @@ const SettingsPage: VFC = () => {
     return (
         <Focusable style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexDirection: 'column'}}>
             {SETTINGS_GROUPS.map((group) => [
-                <div key={group.id}>
+                <div key={`group:${group.id}`}>
                     <div className={staticClasses.PanelSectionTitle}>{group.title}</div>
                     <div className={staticClasses.Label}>{group.subtitle}</div>
                 </div>,

@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import unittest
+from unittest import mock
 
 from tests import helpers  # noqa: F401  (sets sys.path)
 import decky
@@ -52,18 +53,19 @@ class LoginEnvTest(unittest.TestCase):
         self.assertNotIn("DISPLAY", environment.terminal_env())
 
     def test_legacy_env(self):
-        os.environ["LD_LIBRARY_PATH"] = "/leftover"
-        os.environ["DECKY_TEST_SERVICE_VAR"] = "kept"
-        try:
+        service = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
+        service.update(LD_LIBRARY_PATH="/leftover", DECKY_TEST_SERVICE_VAR="kept", TMUX_TMPDIR="/elsewhere", TMUX="/tmp/x,1,0")
+        with mock.patch.dict(os.environ, service, clear=True):
             env = environment.legacy_env(use_display=True)
-        finally:
-            del os.environ["LD_LIBRARY_PATH"], os.environ["DECKY_TEST_SERVICE_VAR"]
+            no_display = environment.legacy_env()
         self.assertNotIn("LD_LIBRARY_PATH", env)
+        self.assertNotIn("TMUX_TMPDIR", env)
+        self.assertNotIn("TMUX", env)
         self.assertEqual(env["DECKY_TEST_SERVICE_VAR"], "kept")
         self.assertEqual(env["TERM"], "xterm-256color")
         self.assertEqual(env["XDG_RUNTIME_DIR"], "/run/user/%d" % os.getuid())
         self.assertEqual(env["DISPLAY"], ":0")
-        self.assertNotIn("DISPLAY", environment.legacy_env())
+        self.assertNotIn("DISPLAY", no_display)
 
     def test_shell_command(self):
         self.assertEqual(DeckyTerminal._shell_command("/bin/bash"), ["/bin/bash", "-l"])
