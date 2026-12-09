@@ -20,6 +20,8 @@ REPLAY_LIMIT = 262144
 OSC_LIMIT = 4096
 CLOSE_NOT_FOUND = 4404
 BELL_THROTTLE_SECONDS = 3.0
+# RIS (full reset): clears the view's screen and scrollback before a replay
+RESET = "\x1bc"
 
 # outbox key for the Decky event transport (subscribe/unsubscribe)
 DECKY = "decky"
@@ -452,8 +454,9 @@ class Terminal:
         # a fresh incremental decoder holds back a trailing partial character,
         # which the live decoder emits once the rest arrives
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        # pending live output is already in the replay; sending both would duplicate it
-        self._outbox[receiver] = [decoder.decode(bytes(self._replay))]
+        # pending live output is already in the replay; sending both would duplicate it.
+        # RIS first: live output already sent since the view attached is in it too.
+        self._outbox[receiver] = [RESET + decoder.decode(bytes(self._replay))]
         self._out_event.set()
 
     # SERIALIZE ============================================

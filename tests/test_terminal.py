@@ -122,7 +122,28 @@ class ReplayTest(unittest.IsolatedAsyncioTestCase):
         term._handle_output(b"abc\xe2\x9c")  # queued live, ends mid-character
         await term.send_current_buffer()
         term._handle_output(b"\xbb")
-        self.assertEqual("".join(term._outbox["decky"]), "abc✻")
+        self.assertEqual("".join(term._outbox["decky"]), terminal_module.RESET + "abc✻")
+
+    async def test_replay_resets_output_sent_before_it(self):
+        sent = []
+
+        class Socket:
+            async def send_str(self, data):
+                sent.append(data)
+
+        term = Terminal("t-6", ["/bin/true"], env={}, cwd="/")
+        ws = Socket()
+        term.attach(ws)
+        sender = asyncio.ensure_future(term._sender())
+        try:
+            term._handle_output(b"live")  # reaches the view before it asks for the replay
+            await wait_for(lambda: sent)
+            await term.send_current_buffer(ws)
+            await wait_for(lambda: len(sent) == 2)
+        finally:
+            sender.cancel()
+        screen = "".join(sent).rsplit(terminal_module.RESET, 1)[1]
+        self.assertEqual(screen, "live")
 
 
 class BellTest(unittest.IsolatedAsyncioTestCase):
