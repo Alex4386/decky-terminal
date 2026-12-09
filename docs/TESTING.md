@@ -35,7 +35,7 @@ stripping; tested modules must not import `@decky/*` or React):
 | File | Covers |
 |---|---|
 | `config.test.ts` | `withDefaults`: junk input, wrong types, enum fallbacks, experimental keys default off |
-| `docs.test.ts` | README's configuration table has a row for every config key; this file lists every experimental key |
+| `docs.test.ts` | README's configuration table has a row for every config key with the right default and experimental flag; this file lists every experimental key |
 | `fit.test.ts` | Terminal size and page padding for every extra-keys position/layout, handheld and fullscreen combination |
 | `focus.test.ts` | "Is the user looking at this terminal" check used to skip bell toasts |
 | `font.test.ts` | Font family quoting (#9) |
@@ -229,7 +229,7 @@ With a USB or Bluetooth keyboard:
 ### Terminal API (`external_api`, experimental)
 
 - [ ] Off: no socket at `/run/user/1000/decky-terminal/api.sock`.
-- [ ] On: the socket appears (directory 0700, socket 0600) without restarting; `python3 scripts/decky_terminal_attach.py --title demo -- htop` shows "demo (external)" in the side panel and it works (input, resize, Ctrl+C).
+- [ ] On: the socket appears (directory 0700, socket 0600) without restarting; copy `scripts/decky_terminal_attach.py` from the repo to the Deck (it is not in the plugin zip), then `python3 decky_terminal_attach.py --title demo -- htop` shows "demo (external)" in the side panel and it works (input, resize, Ctrl+C).
 - [ ] `decky_terminal_attach.py --list` lists terminals.
 - [ ] Quitting htop ends the external terminal with `[process exited]`; removing it from the side panel sends the process SIGHUP.
 - [ ] Turning the setting off stops new attaches; unloading the plugin closes the socket.

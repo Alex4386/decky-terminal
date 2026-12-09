@@ -10,7 +10,10 @@ test('README configuration table documents every config key', () => {
   for (const key of Object.keys(DEFAULT_CONFIG)) {
     const row = readme.split('\n').find((line) => line.startsWith(`| \`${key}\` |`));
     assert.ok(row, `README.md has no table row for ${key}`);
-    const experimental = row.split(/(?<!\\)\|/)[4].trim(); // '\|' is a literal pipe inside a cell
+    const cells = row.split(/(?<!\\)\|/).map((cell) => cell.trim()); // '\|' is a literal pipe inside a cell
+    const value = DEFAULT_CONFIG[key as keyof typeof DEFAULT_CONFIG];
+    assert.equal(cells[3], `\`${value === '' || typeof value !== 'string' ? JSON.stringify(value) : value}\``, `default column for ${key}`);
+    const experimental = cells[4];
     assert.equal(experimental, EXPERIMENTAL_KEYS.includes(key as keyof typeof DEFAULT_CONFIG) ? 'yes' : 'no', `experimental column for ${key}`);
   }
 });
