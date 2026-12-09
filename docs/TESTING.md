@@ -123,10 +123,11 @@ error.
 | `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen; nano/tab keys shown and hidden; shell exited (input dropped); terminal not found; typing echoes |
 
 Layout checks on each terminal scenario: the terminal box is inside the
-viewport; xterm isn't clipped on the right; the blank strip under the last row
+viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row
 is under one row (plus the rows `terminalSize()` drops on purpose: one in
 fullscreen, three for bottom keys in handheld mode); rows >= 10 and cols >= 60;
-every extra key is on screen or inside an on-screen scroll container; side
+every extra key is on screen (above the footer) or inside such a scroll
+container; side
 columns don't overlap the terminal. Soft keys send `^C` -> `\x03`,
 `F1` -> `\x1bOP`, and soft Ctrl then Left -> `\x1b[1;5D` through the mock.
 

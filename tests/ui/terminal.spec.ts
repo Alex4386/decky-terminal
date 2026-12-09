@@ -38,13 +38,15 @@ const measure = (page: Page) => page.evaluate(() => {
 
 const inside = (r: { left: number; top: number; right: number; bottom: number }, outer: { left: number; top: number; right: number; bottom: number }) =>
   r.left >= outer.left - 0.5 && r.top >= outer.top - 0.5 && r.right <= outer.right + 0.5 && r.bottom <= outer.bottom + 0.5;
-const VIEW = { left: 0, top: 0, right: VIEWPORT.width, bottom: VIEWPORT.height };
+// Game Mode's button-hint footer covers the bottom of the page, so nothing may sit under it
+const FOOTER_HEIGHT = 40;
+const VIEW = { left: 0, top: 0, right: VIEWPORT.width, bottom: VIEWPORT.height - FOOTER_HEIGHT };
 
 // blank rows below the last xterm row that terminalSize() leaves on purpose
 const checkLayout = async (page: Page, { keys = 0, blankRows = 0, minRows = 10, minCols = 60 } = {}) => {
   const m = await measure(page);
   const [, , rows, cols] = (await calls(page)).filter(([r]) => r === 'change_terminal_window_size').pop()!;
-  expect(inside(m.box, VIEW), 'terminal inside the viewport').toBe(true);
+  expect(inside(m.box, VIEW), 'terminal inside the viewport, above the footer').toBe(true);
   // half a cell of slack for fractional glyph widths; a lost column is a whole cell
   expect(m.screen.right, 'xterm not clipped on the right').toBeLessThanOrEqual(m.box.right + m.screen.width / cols / 2);
   expect(m.box.bottom - m.screen.bottom, 'blank strip under the last row').toBeLessThan((blankRows + 1) * m.cellHeight);
