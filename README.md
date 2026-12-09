@@ -22,6 +22,55 @@ Here are some use cases that you can do with Decky Terminal:
 * [Play BadApple](https://www.youtube.com/watch?v=pSygAG933Yw)
 * [Fix broken IME inputs](https://gall.dcinside.com/mgallery/board/view/?id=umpc&no=65008)
 
+## Features
+* Multiple terminals, managed from the side panel; new terminals open right away
+* Login shell with a clean environment built from your user account, like a desktop terminal
+* Fullscreen mode, handheld mode (space reserved for the on-screen keyboard)
+* Extra keys: Esc, Tab, arrows, F-keys, one-shot Ctrl/Alt (#11), custom keys, below or beside the terminal, as a row or a grid (#12, #13)
+* Physical keyboard support: arrows, Esc and F-keys reach the terminal, Ctrl+V pastes (#20)
+* Mouse wheel and mouse reports for apps like htop, vim and tmux
+* Bell notifications for terminals you aren't looking at
+* Private terminal I/O: keystrokes and output stay out of Steam's logs
+* Runs on x86_64 and aarch64 (pure Python and JavaScript, tested on both in CI)
+* Experimental: persistent tmux sessions, captured input with A/B keys, a [terminal API](./docs/API.md) for other plugins
+
+## Configuration
+Everything is set from the plugin's Settings page and stored in `config.json` in the plugin's Decky settings directory (`~/homebrew/settings/<plugin folder>/config.json`). Experimental settings are off by default and listed in their own section. "Reset to defaults" at the bottom of Settings restores this table.
+
+| Key | Type | Default | Experimental | What it does |
+|---|---|---|---|---|
+| `__version__` | number | `1` | no | Config format version (internal) |
+| `default_shell` | string | `""` | no | Shell for new terminals; `""` uses your login shell |
+| `login_shell` | boolean | `true` | no | Start known shells with `-l` so profile files are loaded |
+| `font_family` | string | `""` | no | Comma-separated font list; `""` uses Hack, DejaVu Sans Mono, Noto Sans Mono |
+| `font_size` | number \| null | `null` | no | Font size in px; `null` uses the xterm default |
+| `scrollback` | number | `5000` | no | Lines kept above the screen |
+| `unicode11_widths` | boolean | `true` | no | Unicode 11 widths for emoji and wide symbols, so prompts and TUIs stay aligned |
+| `use_dpad` | boolean | `false` | no | D-pad sends arrow keys |
+| `disable_virtual_keyboard` | boolean | `false` | no | Don't pop up the on-screen keyboard on tap or the keyboard button |
+| `handheld_mode` | boolean | `false` | no | Reserve the area the on-screen keyboard covers |
+| `extra_keys` | boolean | `false` | no | Show the extra keys (Esc, Tab, arrows, Ctrl/Alt, F-keys, custom keys) |
+| `extra_keys_position` | `bottom` \| `left` \| `right` | `bottom` | no | Extra keys below the terminal or in a scrollable column beside it (#13) |
+| `extra_keys_layout` | `row` \| `grid` | `row` | no | One row, or a wrapped grid with inverted-T arrows (#12) |
+| `custom_keys` | list | `[]` | no | Your own extra keys (`label`, `send`), edited on the Extra Keys page |
+| `disable_ctrl_v_paste` | boolean | `false` | no | Send `^V` to the terminal instead of pasting (#20) |
+| `open_terminal_on_create` | boolean | `true` | no | Open a terminal right after adding it in the side panel |
+| `use_display` | boolean | `false` | yes | Set `DISPLAY` so GUI applications can start |
+| `shift_enter_sends_meta_enter` | boolean | `false` | no | Shift+Enter sends ESC CR (a new line in Claude Code; vi mode in bash) |
+| `capture_physical_keys` | boolean | `true` | no | Physical arrows, Esc and F-keys go to the terminal instead of Steam |
+| `io_transport` | `websocket` \| `decky` | `websocket` | no | Private local WebSocket for terminal I/O, or the old Decky events path |
+| `bell_notifications` | boolean | `true` | no | Toast when a terminal you aren't looking at rings the bell |
+| `custom_wheel_handling` | boolean | `true` | no | Wheel sends mouse reports, arrow keys in full-screen apps, or scrolls the scrollback |
+| `capture_input` | boolean | `false` | yes | Keep arrows, Tab, Esc and Enter in the terminal instead of moving Steam focus |
+| `gamepad_ab_keys` | boolean | `false` | yes | While input is captured, A sends Enter and B sends Esc (hold B to release) |
+| `persistent_sessions` | boolean | `false` | yes | New terminals run in tmux and survive page closes and plugin restarts (needs tmux) |
+| `external_api` | boolean | `false` | yes | Let other plugins and scripts show their own pty through a local socket ([docs/API.md](./docs/API.md)) |
+
+## Documentation
+* [CHANGELOG.md](./CHANGELOG.md): what changed in each release
+* [docs/TESTING.md](./docs/TESTING.md): automated tests and the on-device test checklist
+* [docs/API.md](./docs/API.md): the experimental terminal API
+
 ## Build Instructions
 See [BUILD.md](./BUILD.md) for detailed build instructions.
 

@@ -1,0 +1,239 @@
+# Testing Decky Terminal
+
+Two kinds of testing: automated tests that run on every push, and a manual
+checklist run on a real Steam Deck before a feature graduates or a release ships.
+
+## 1. Automated tests
+
+### Running them
+
+```sh
+pnpm install
+pnpm typecheck
+pnpm build
+pnpm test             # frontend + backend
+pnpm test:frontend    # node --test tests/frontend/
+pnpm test:backend     # python3 -m unittest discover -s tests -t . -v
+```
+
+Decky Loader runs the backend with Python 3.11 and ships aiohttp. To match it
+locally:
+
+```sh
+uv venv -p 3.11 .venv && uv pip install -p .venv aiohttp
+PATH="$PWD/.venv/bin:$PATH" pnpm test
+```
+
+Without aiohttp the WebSocket tests are skipped; without tmux the persistent
+session tests are skipped. CI installs both, so nothing is skipped there.
+
+### What each suite covers
+
+Frontend (`tests/frontend/*.test.ts`, Node's built-in test runner with type
+stripping; tested modules must not import `@decky/*` or React):
+
+| File | Covers |
+|---|---|
+| `config.test.ts` | `withDefaults`: junk input, wrong types, enum fallbacks, experimental keys default off |
+| `docs.test.ts` | README's configuration table has a row for every config key; this file lists every experimental key |
+| `fit.test.ts` | Terminal size and page padding for every extra-keys position/layout, handheld and fullscreen combination |
+| `focus.test.ts` | "Is the user looking at this terminal" check used to skip bell toasts |
+| `font.test.ts` | Font family quoting (#9) |
+| `io.test.ts` | WebSocket transport: secret only in the subprotocol, open order, 4404, fallback to Decky events, reconnect |
+| `keys.test.ts` | Soft-key sequences, Ctrl/Alt modifiers (#11), cursor modes, Shift+Enter, focus reports, captured input and A/B mapping |
+| `mouse.test.ts` | Wheel accumulation and SGR / SGR-pixel / X10 encoding, pointer-to-cell |
+
+Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` stub):
+
+| File | Covers |
+|---|---|
+| `test_terminal.py` | pty I/O, split UTF-8, OSC titles, resize, exit code event, replay without duplicates, shutdown kills the process group, bell throttling |
+| `test_decky_terminal.py` | Config load/corrupt fallback/concurrent writes/reset, clean login environment, `-l` rule, create/remove/unload, bell event content |
+| `test_main.py` | `send_terminal_binary` latin-1 encoding and rejection |
+| `test_io_server.py` | WebSocket server: auth, 4404, input/resize/binary, no output in Decky events, per-client replay, unload speed (needs aiohttp) |
+| `test_tmux.py` | Persistent sessions: off never runs tmux, plain pty without tmux, restore after shutdown, re-attach re-sends modes, removal kills the session, uninstall watchdog (most need tmux) |
+| `test_api_server.py` | Terminal API socket: private permissions, peer uid check, live toggle, fd adoption, bad requests, external terminal cap, off by default |
+| `test_common.py` | Config merge helper |
+
+### CI
+
+`.github/workflows/test.yml` runs on every push and pull request on two
+runners: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm` (aarch64, #21). Each
+installs tmux and aiohttp on Python 3.11 and Node 24, then runs typecheck,
+build, and both test suites. The x86_64 leg also runs `pnpm build-zip` and
+uploads the zip as the artifact `decky-terminal-<short sha>`.
+
+`.github/workflows/release.yml` runs on `v*.*.*` tags. It fails unless the tag
+is `v` + the `package.json` version, runs the same test workflow, and publishes
+a GitHub release with `decky-terminal.zip`. Versions with a `-` suffix
+(`v1.0.0-rc.1`) are published as prereleases.
+
+## 2. UI/UX test rollout
+
+Things that depend on Steam's UI, the controller, the on-screen keyboard or
+CEF can only be checked on a device. The rollout goes in stages:
+
+1. **Install a test build on a Deck.**
+   - A branch or PR build: open the CI run, download the
+     `decky-terminal-<short sha>` artifact, and unzip it once (GitHub wraps it)
+     to get `decky-terminal.zip`.
+   - A release candidate: download `decky-terminal.zip` from a GitHub
+     prerelease (`v1.0.0-rc.N`).
+   - On the Deck, enable Decky's developer mode, then Decky settings >
+     Developer > Install Plugin from ZIP File. Or copy the unzipped
+     `Decky Terminal` folder into `~/homebrew/plugins/` and restart Decky.
+2. **Run the checklist below** for everything the change touches, plus the
+   basic flows and the regression items.
+3. **Experimental features are opt-in.** New or risky behaviour ships behind a
+   config key in `EXPERIMENTAL_KEYS` (`src/common/config.ts`). These keys are
+   off by default and shown in the Experimental section of Settings, so
+   testers turn them on one at a time. Current experimental keys:
+   - `use_display`
+   - `capture_input`
+   - `gamepad_ab_keys`
+   - `persistent_sessions`
+   - `external_api`
+4. **Graduating a feature.** A feature leaves Experimental (its key is removed
+   from `EXPERIMENTAL_KEYS` and its default may flip) only after its checklist
+   section below passes on a device, with no open regressions. Update the
+   README table and CHANGELOG in the same change.
+5. **Resetting.** Settings > "Reset to defaults" restores every default,
+   including custom keys. If the UI won't load, delete `config.json` in the
+   plugin's settings directory: `~/homebrew/settings/<plugin folder>/config.json`,
+   where `<plugin folder>` is the directory under `~/homebrew/plugins/` (for
+   example `Decky Terminal`). Then reload the plugin.
+
+### Where the logs are
+
+- Backend: `~/homebrew/logs/<plugin folder>/` (Decky's plugin log). It never
+  contains keystrokes or terminal output.
+- Frontend: Steam's CEF console. Enable "Allow Remote CEF Debugging" in Decky's
+  developer settings and open `http://<deck-ip>:8081` from a desktop Chromium,
+  or read `~/.local/share/Steam/logs/webhelper_js.txt`.
+- When filing a result, attach logs only after checking they hold no private
+  data.
+
+## 3. On-device checklist
+
+Run on a Steam Deck in Game Mode. Each item gives the steps and the expected
+result. Copy the relevant sections into the PR or release-candidate issue and
+tick them.
+
+### Basic flows
+
+- [ ] Side panel: add a terminal. With `open_terminal_on_create` on, the side menu closes and the new terminal opens; with it off, the list refreshes and nothing opens.
+- [ ] Reopen the side panel: the new terminal is in the list (no stale list).
+- [ ] Open an existing terminal, type `echo hi`, go Back, reopen it: the earlier output is replayed once, not doubled, with no broken character at the end.
+- [ ] Remove a terminal from the side panel: it disappears; a background `sleep 1000 &` started in it is gone (`pgrep sleep` in another terminal).
+- [ ] Remove a terminal while its page is open (from the QAM): the page shows "Shell exited (unknown)" and stops taking input.
+- [ ] `exit` in a shell: page leaves fullscreen, shows "Shell exited (0)" next to the title, blocks input.
+- [ ] Open a terminal id that no longer exists: a dim "not found" message, no redirect loop.
+- [ ] Fullscreen: enter and exit with the button; the terminal refits (no cut-off or blank columns/rows), does not reconnect, and the "Exit fullscreen" button doesn't overlap the terminal (7em padding).
+- [ ] On-screen keyboard (OSK): the keyboard button and tapping the terminal open it; typing, Enter and Backspace work; the terminal gets focus back when it closes.
+- [ ] `handheld_mode`: the area under the terminal is reserved; the OSK doesn't cover the prompt.
+- [ ] `disable_virtual_keyboard`: tapping the terminal or the keyboard button doesn't open the OSK.
+- [ ] Reload the plugin (or update it) with a terminal open: the page shows "Shell exited" and does not loop reconnecting; shells were stopped (no orphaned shells in `ps`).
+- [ ] Sleep and resume the Deck with a terminal open: it keeps working; the screen is not drawn twice.
+- [ ] Settings > Reset to defaults: asks for confirmation, then every row shows its default.
+
+### Regression: #9 font, #11 modifiers, #20 paste, #24 route
+
+- [ ] #9: set `font_family` to a font with spaces (for example `Noto Sans Mono`); the terminal uses it. An empty value uses Hack / DejaVu Sans Mono / Noto Sans Mono.
+- [ ] #11: soft Ctrl then `c` sends ^C; soft Alt then `b` moves back a word in bash; both release after one key. Custom keys from the Extra Keys page work.
+- [ ] #20: the OSK Paste button / Ctrl+V pastes the clipboard. With `disable_ctrl_v_paste` on, Ctrl+V sends `^V` instead (check with `cat -v`).
+- [ ] #24: opening a terminal from the side panel and from a bell toast lands on the right terminal on the current Steam client (no TypeError in the console).
+
+### Login shell and environment (`default_shell`, `login_shell`, `use_display`)
+
+- [ ] `default_shell` "Login shell (default)": the user's passwd shell starts; picking another shell from the list uses it for new terminals.
+- [ ] `login_shell` on: `~/.bash_profile` / `~/.profile` is loaded (`shopt -q login_shell && echo login`). Off: it isn't.
+- [ ] `env` shows a clean environment (HOME, USER, SHELL, PATH with `~/.local/bin`) and no Decky service variables. Note anything users may miss.
+- [ ] `use_display` (experimental): `echo $DISPLAY` is set and a simple GUI app can start; off: `DISPLAY` is unset.
+
+### Fonts and display (`font_family`, `font_size`, `scrollback`, `unicode11_widths`)
+
+- [ ] `font_size`: changing it resizes text and refits; clearing it uses the default.
+- [ ] `scrollback`: with 100, `seq 1000` keeps about 100 lines of history; clearing the field falls back to 5000.
+- [ ] `unicode11_widths`: emoji and wide symbols in a prompt or TUI don't misalign the cursor.
+
+### Extra keys (`extra_keys`, `extra_keys_position`, `extra_keys_layout`, `custom_keys`)
+
+- [ ] Defaults (`bottom`/`row`): the page looks the same as 0.5.x.
+- [ ] F1-F4 work in `mc`/`htop`/nano help; F5-F12 unchanged.
+- [ ] Arrows work in the shell and in vim/less/htop (application cursor mode).
+- [ ] Ctrl+Left sends `\e[1;5D`, Alt+F5 `\e[15;3~` (check with `cat -v`); Esc, Tab, Shift+Tab (`\e[Z`), ^C/^D/^R/^Z and custom keys take the one-shot Ctrl/Alt and release it.
+- [ ] Inside vim/neovim/tmux (focus reporting on): tapping soft Ctrl/Alt then a key still applies the modifier.
+- [ ] Handheld mode + extra keys: 3 rows are taken off only when both are on; check the bottom keys aren't covered by the OSK.
+- [ ] `left` / `right`: a scrollable column beside the terminal, same height; the terminal is narrower with no cut-off or blank columns next to the keys; the d-pad scrolls the column and controller focus moves between terminal and column, also with `use_dpad` on.
+- [ ] `grid` below the terminal: keys wrap with inverted-T arrows; with Fn closed it fits without scrolling (if it scrolls, raise `extraKeysHeightEm('grid')` in `src/common/fit.ts`); with Fn open it scrolls.
+- [ ] `grid` in handheld mode, with and without fullscreen: stays inside the reserved area, the OSK doesn't cover it.
+- [ ] `grid` beside the terminal: 2-wide column, arrows as a 2x2 block, long custom key labels don't break it.
+
+### Physical keyboard and keys (`capture_physical_keys`, `shift_enter_sends_meta_enter`, `use_dpad`)
+
+With a USB or Bluetooth keyboard:
+
+- [ ] `capture_physical_keys` on: arrows, Esc and F-keys go to the terminal, not Steam navigation; Ctrl+1/Ctrl+2 and other Steam shortcuts still work.
+- [ ] Ctrl+V pastes (#20).
+- [ ] `shift_enter_sends_meta_enter` on: Shift+Enter makes a new line in Claude Code; off: plain Enter.
+- [ ] `use_dpad` on: the d-pad sends arrows (one per press), in both cursor modes.
+
+### Mouse wheel (`custom_wheel_handling`)
+
+- [ ] Trackpad and stick scrolling scroll the shell's scrollback; the step size feels right with Steam's emulated wheel.
+- [ ] In `less` / `vim` without mouse: the wheel sends arrow keys.
+- [ ] In htop, vim with `mouse=a`, tmux, and Claude Code's fullscreen view: the wheel scrolls via mouse reports; clicks land on the right cell.
+- [ ] Touchscreen scrolling and text selection still work.
+- [ ] Ctrl+wheel over the terminal doesn't zoom Steam.
+- [ ] Toggle off, reopen the terminal: xterm's own wheel handling is back.
+
+### Private I/O (`io_transport`)
+
+- [ ] Default `websocket`: the terminal works (Steam accepts the `ws://127.0.0.1` connection with the custom subprotocol; the plugin's Python has aiohttp).
+- [ ] After typing a recognisable string and printing output, `webhelper_js.txt` and the Decky log contain neither. Note whether the endpoint secret appears there.
+- [ ] `decky`: reopen the terminal, it still works.
+- [ ] Forced socket failure (for example block the port): the terminal falls back to Decky events and keeps working.
+- [ ] Mouse reports (binary frames) and resize on fullscreen enter/exit work on both transports.
+
+### Bell (`bell_notifications`)
+
+- [ ] Run `sleep 5; printf '\a'`, switch to a game or the library: a toast with the terminal title appears; clicking it brings the terminal page to the front, also during a game.
+- [ ] With the terminal page in front: no toast, including while the OSK is up (bash tab-completion bell while typing on the OSK).
+- [ ] Note whether `document.hasFocus()` turns false with a game in front (if not, background bells are skipped).
+- [ ] Repeated bells give at most one toast per 3 s per terminal; the sound is acceptable.
+- [ ] Turning the setting off stops toasts immediately.
+
+### Captured input (`capture_input`, `gamepad_ab_keys`, experimental)
+
+- [ ] With focus on a header button, physical arrows, Tab, Esc go to the terminal in vim/htop/less, in both cursor modes, each key once (no doubles, also when the controller event arrives a tick after the keydown).
+- [ ] Ctrl+Shift+F10 and the status button release and re-capture; tapping the terminal captures again.
+- [ ] Capture does nothing on other pages or after going Back; the console doesn't show "Steam router state unavailable; using page visibility for capture_input".
+- [ ] The OSK's Enter and Backspace work while captured; the terminal gets focus back when it closes.
+- [ ] With the QAM or Steam menu open over the terminal, the d-pad, A and a physical keyboard move through the menu, not into the terminal.
+- [ ] `use_dpad` on: captured and released, one arrow per press.
+- [ ] A shell exit releases capture.
+- [ ] The fullscreen header with the status button looks right.
+- [ ] `gamepad_ab_keys` on: A sends Enter, short B sends Esc, holding B for 0.7 s releases and then B goes Back (holding B doesn't auto-repeat and restart the timer). Steam and QAM buttons always work. Known: A can't press on-screen buttons while captured; touch works.
+
+### Persistent sessions (`persistent_sessions`, experimental)
+
+- [ ] Install tmux into `~/.local/bin` (SteamOS root is read-only); turn the setting on and add a terminal: it runs in tmux (no status bar, no prefix key).
+- [ ] Start `top`, go Back, reopen: it is still running; mouse tracking, alternate screen and bracketed paste work after reopen.
+- [ ] Reload the plugin / restart Decky: the terminal is restored in the side panel with its process still running.
+- [ ] The wheel scrolls tmux's history (always handled for persistent terminals).
+- [ ] Removing the terminal ends its tmux session (`tmux -L decky-terminal ls`).
+- [ ] Turning the setting off with sessions alive: existing ones stay listed and usable; new terminals are normal shells.
+- [ ] Without tmux installed: the setting does nothing harmful; terminals start normally.
+- [ ] Uninstall the plugin: within about a minute the private tmux server is gone. Update the plugin: sessions survive.
+
+### Terminal API (`external_api`, experimental)
+
+- [ ] Off: no socket at `/run/user/1000/decky-terminal/api.sock`.
+- [ ] On: the socket appears (directory 0700, socket 0600) without restarting; `python3 scripts/decky_terminal_attach.py --title demo -- htop` shows "demo (external)" in the side panel and it works (input, resize, Ctrl+C).
+- [ ] `decky_terminal_attach.py --list` lists terminals.
+- [ ] Quitting htop ends the external terminal with `[process exited]`; removing it from the side panel sends the process SIGHUP.
+- [ ] Turning the setting off stops new attaches; unloading the plugin closes the socket.
+
+### aarch64 (#21)
+
+- [ ] On an aarch64 device running Decky Loader (when available), the basic flows above pass.
