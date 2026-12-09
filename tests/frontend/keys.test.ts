@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FUNCTION_KEYS, SHIFT_TAB, applyModifiers, arrowKey, decodeKeySequence, isFocusReport, isShiftEnter, parseCustomKeys } from '../../src/common/keys.ts';
+import { FUNCTION_KEYS, KeyPressTracker, SHIFT_TAB, applyModifiers, arrowKey, capturesGamepadKey, decodeKeySequence, isFocusReport, isShiftEnter, keyToSequence, parseCustomKeys } from '../../src/common/keys.ts';
 
 const alt = () => ({ ctrl: false, alt: true });
 
@@ -75,4 +75,56 @@ test('isFocusReport matches only focus in/out reports', () => {
   assert.equal(isFocusReport('\x1b[O'), true);
   assert.equal(isFocusReport('\x1bOA'), false);
   assert.equal(isFocusReport('I'), false);
+});
+
+const press = (key: string, mods: Partial<{ shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }> = {}) =>
+  ({ key, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...mods });
+
+test('keyToSequence encodes navigation keys like xterm', () => {
+  assert.equal(keyToSequence(press('ArrowUp'), false), '\x1b[A');
+  assert.equal(keyToSequence(press('ArrowLeft'), true), '\x1bOD');
+  assert.equal(keyToSequence(press('Home'), true), '\x1bOH');
+  assert.equal(keyToSequence(press('End'), false), '\x1b[F');
+  // modified cursor keys ignore application cursor mode
+  assert.equal(keyToSequence(press('ArrowRight', { ctrlKey: true }), true), '\x1b[1;5C');
+  assert.equal(keyToSequence(press('ArrowDown', { shiftKey: true, altKey: true }), false), '\x1b[1;4B');
+  assert.equal(keyToSequence(press('Delete'), false), '\x1b[3~');
+  assert.equal(keyToSequence(press('PageUp', { ctrlKey: true }), false), '\x1b[5;5~');
+  assert.equal(keyToSequence(press('Insert'), false), '\x1b[2~');
+  assert.equal(keyToSequence(press('PageDown'), false), '\x1b[6~');
+  assert.equal(keyToSequence(press('Enter'), false), '\r');
+  assert.equal(keyToSequence(press('Escape'), false), '\x1b');
+  assert.equal(keyToSequence(press('Tab'), false), '\t');
+  assert.equal(keyToSequence(press('Tab', { shiftKey: true }), false), SHIFT_TAB);
+  assert.equal(keyToSequence(press('Backspace'), false), '\x7f');
+});
+
+test('keyToSequence leaves typing and modified editing keys to xterm', () => {
+  assert.equal(keyToSequence(press('a'), false), undefined);
+  assert.equal(keyToSequence(press('v', { ctrlKey: true }), false), undefined);
+  assert.equal(keyToSequence(press('Backspace', { ctrlKey: true }), false), undefined);
+  assert.equal(keyToSequence(press('Enter', { altKey: true }), false), undefined);
+  assert.equal(keyToSequence(press('F10'), false), undefined);
+});
+
+test('capturesGamepadKey follows use_dpad and gamepad_ab_keys', () => {
+  assert.equal(capturesGamepadKey('ArrowUp', false, true, false), true);
+  assert.equal(capturesGamepadKey('ArrowUp', false, false, true), false);
+  assert.equal(capturesGamepadKey('Escape', false, true, false), false);
+  assert.equal(capturesGamepadKey('Enter', false, false, true), true);
+  assert.equal(capturesGamepadKey('Escape', true, false, false), true);
+});
+
+test('KeyPressTracker sends a key arriving as keydown and controller event once', () => {
+  const t = new KeyPressTracker();
+  // controller event first, keydown within the tick: dropped
+  let check = t.deferCheck('ArrowUp');
+  t.down('ArrowUp');
+  assert.equal(check(), false);
+  // keydown first: dropped while held
+  assert.equal(t.deferCheck('ArrowUp')(), false);
+  t.up('ArrowUp');
+  // controller event only: sent
+  check = t.deferCheck('ArrowUp');
+  assert.equal(check(), true);
 });

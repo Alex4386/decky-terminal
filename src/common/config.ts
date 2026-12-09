@@ -33,6 +33,8 @@ export interface Config {
   io_transport: IoTransport;
   bell_notifications: boolean;
   custom_wheel_handling: boolean;
+  capture_input: boolean;
+  gamepad_ab_keys: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -58,10 +60,12 @@ export const DEFAULT_CONFIG: Config = {
   io_transport: 'websocket',
   bell_notifications: true,
   custom_wheel_handling: true,
+  capture_input: false,
+  gamepad_ab_keys: false,
 };
 
 // Shown in the settings "Experimental" section; must default to off.
-export const EXPERIMENTAL_KEYS: ReadonlyArray<keyof Config> = ['use_display'];
+export const EXPERIMENTAL_KEYS: ReadonlyArray<keyof Config> = ['use_display', 'capture_input', 'gamepad_ab_keys'];
 
 // Positive integer, or null for anything else ("", "abc", 0, NaN).
 export const parsePositiveInt = (value: unknown): number | null => {
