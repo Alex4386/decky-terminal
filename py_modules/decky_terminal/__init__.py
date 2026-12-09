@@ -28,10 +28,16 @@ class DeckyTerminal:
             from .io_server import IOServer
 
             server = IOServer(self.get_terminal)
+        except Exception as e:
+            decky.logger.exception("[terminal][ERROR] I/O server unavailable: %s", e)
+            return
+        try:
             await server.start()
             self.io_server = server
         except Exception as e:
             decky.logger.exception("[terminal][ERROR] I/O server failed to start: %s", e)
+            # release a half-started runner (setup() succeeded, bind failed)
+            await server.stop()
 
     def get_io_endpoint(self) -> Optional[dict]:
         return self.io_server.endpoint() if self.io_server is not None else None
