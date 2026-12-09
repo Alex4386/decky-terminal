@@ -31,6 +31,7 @@ const ROWS: Row[] = [
     { kind: 'toggle', key: 'shift_enter_sends_meta_enter', label: 'Shift+Enter Sends Meta+Enter', description: 'Send ESC CR on Shift+Enter, a new line in tools like Claude Code (in bash it switches to vi mode)' },
     { kind: 'toggle', key: 'disable_ctrl_v_paste', label: 'Send Ctrl+V to Terminal', description: 'Send ^V to the terminal instead of pasting (disables Paste button on virtual keyboard)' },
     { kind: 'toggle', key: 'open_terminal_on_create', label: 'Open New Terminals', description: 'Open a terminal right after adding it from the side panel' },
+    { kind: 'toggle', key: 'custom_wheel_handling', label: 'Mouse Wheel Handling', description: 'Handle the wheel in the plugin: mouse reports for apps with mouse support, arrow keys in full-screen apps, scrollback otherwise' },
     { kind: 'toggle', key: 'bell_notifications', label: 'Bell Notifications', description: 'Show a notification when a terminal you are not looking at rings the bell' },
     { kind: 'transport', key: 'io_transport', label: 'Terminal I/O', description: 'Private channel keeps keystrokes and output out of Steam logs; Decky events are the old path, for troubleshooting' },
     { kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },

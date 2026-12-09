@@ -26,6 +26,7 @@ export interface Config {
   capture_physical_keys: boolean;
   io_transport: IoTransport;
   bell_notifications: boolean;
+  custom_wheel_handling: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -48,6 +49,7 @@ export const DEFAULT_CONFIG: Config = {
   capture_physical_keys: true,
   io_transport: 'websocket',
   bell_notifications: true,
+  custom_wheel_handling: true,
 };
 
 // Shown in the settings "Experimental" section; must default to off.

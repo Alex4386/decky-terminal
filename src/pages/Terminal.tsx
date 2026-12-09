@@ -22,6 +22,7 @@ import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
 import { terminalSize } from "../common/fit";
 import { TerminalIO } from "../common/io";
 import { openTerminalIO } from "../io";
+import { cellAt, encodeWheel, isMouseEncoding, wheelArrows, wheelStep } from "../common/mouse";
 
 const Terminal: VFC = () => {
   const id = useTerminalId() as string;
@@ -197,6 +198,45 @@ const Terminal: VFC = () => {
       session.disposables.push(xterm.onBinary((data: string) => {
         if (!shellEndedRef.current) io.binary(data);
       }));
+
+      if (localConfig.custom_wheel_handling && xtermDiv.current) {
+        const container = xtermDiv.current;
+        let remainder = 0;
+        const onWheel = (ev: WheelEvent) => {
+          const tracking = xterm.modes.mouseTrackingMode !== 'none' && xterm.modes.mouseTrackingMode !== 'x10';
+          // private xterm field: if it is gone after an upgrade, leave mouse reports to xterm
+          const encoding = (xterm as any)._core?.coreMouseService?.activeEncoding;
+          if (tracking && !isMouseEncoding(encoding)) return;
+          // capture phase on the container: xterm's own handler never sees it
+          ev.preventDefault();
+          ev.stopPropagation();
+
+          const next = wheelStep(remainder, ev.deltaY, ev.deltaMode);
+          remainder = next.remainder;
+          if (next.step === 0) return;
+          const up = next.step < 0;
+
+          if (tracking) {
+            const rect = (xterm.element?.querySelector('.xterm-screen') ?? container).getBoundingClientRect();
+            const x = ev.clientX - rect.left;
+            const y = ev.clientY - rect.top;
+            const report = encodeWheel(encoding, {
+              up, shift: ev.shiftKey, alt: ev.altKey, ctrl: ev.ctrlKey,
+              col: cellAt(x, rect.width, xterm.cols), row: cellAt(y, rect.height, xterm.rows),
+              x: Math.max(1, Math.round(x) + 1), y: Math.max(1, Math.round(y) + 1),
+            });
+            if (!report || shellEndedRef.current) return;
+            if (report.binary) io.binary(report.data);
+            else io.input(report.data);
+          } else if (xterm.buffer.active.type === 'alternate') {
+            sendInput(wheelArrows(up, xterm.modes.applicationCursorKeysMode));
+          } else {
+            xterm.scrollLines(up ? -3 : 3);
+          }
+        };
+        container.addEventListener('wheel', onWheel, { capture: true, passive: false });
+        session.disposables.push({ dispose: () => container.removeEventListener('wheel', onWheel, { capture: true }) });
+      }
 
       // xterm allows a single custom key handler, so all overrides live here
       xterm.attachCustomKeyEventHandler((e: KeyboardEvent) => {
