@@ -1,10 +1,10 @@
 import {
     Focusable,
   } from "@decky/ui";
-  import { VFC } from "react";
+  import { FC } from "react";
   
   
-  const AcknowledgementPage: VFC = () => {
+  const AcknowledgementPage: FC = () => {
     return (
         <Focusable style={{marginTop: '1rem'}}>
             <style>{` p { margin: 0; } `}</style>

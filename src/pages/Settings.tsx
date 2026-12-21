@@ -1,13 +1,13 @@
 import {
   SidebarNavigation,
 } from "@decky/ui";
-import { VFC } from "react";
+import { FC } from "react";
 import AcknowledgementPage from "./settings/AcknowledgementPage";
 import SettingsPage from "./settings/SettingsPage";
 import ExtraKeysPage from "./settings/ExtraKeysPage";
 
 
-const Settings: VFC = () => {
+const Settings: FC = () => {
   return (
     <SidebarNavigation
       title="Decky Terminal"

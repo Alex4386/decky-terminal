@@ -52,6 +52,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 
 - `pnpm build-zip` (`scripts/build-zip.sh`) builds an installable zip without Docker or the Decky CLI.
 - Every CI run uploads an installable zip; tagged versions are released automatically, `-rc` versions as prereleases. See [docs/TESTING.md](./docs/TESTING.md).
+- Dependencies updated to the current Decky plugin template: xterm.js 6, `@decky/api` 1.2, React 19 types, react-icons 5, TypeScript 5.9, rollup 4.71. Still works on stable Steam and Decky Loader 3.x: `@decky/ui` stays on 4.x on purpose, since 5.x needs the new Steam beta and Decky Loader 4. Unused `@xterm/addon-attach` and `rollup-plugin-import-css` were removed.
 
 ### Credits
 

@@ -178,3 +178,17 @@ test('terminal not found', async ({ page }) => {
   expect((await calls(page)).map(([r]) => r)).not.toContain('subscribe_terminal');
   await expect(page).toHaveScreenshot('terminal-not-found.png');
 });
+
+// Terminal.tsx reads xterm's private mouse encoding; if an upgrade moves it, the wheel falls back to xterm and reaches the screen
+test('wheel sends SGR mouse reports when the app tracks the mouse', async ({ page }) => {
+  await openTerminal(page, { custom_wheel_handling: true });
+  await page.evaluate(() => {
+    (window as any).__harness.emit('terminal_output#term-1', '\x1b[?1000h\x1b[?1006h');
+    document.querySelector('.xterm-screen')!.addEventListener('wheel', () => { (window as any).wheelReachedXterm = true; });
+  });
+  const screen = await page.locator('.xterm-screen').boundingBox();
+  await page.mouse.move(screen!.x + 5, screen!.y + 5);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await sentInput(page)).join('')).toBe('\x1b[<64;1;1M');
+  expect(await page.evaluate(() => (window as any).wheelReachedXterm ?? false)).toBe(false);
+});

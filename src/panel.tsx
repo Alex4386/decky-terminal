@@ -5,7 +5,7 @@ import {
   PanelSection,
   Router,
 } from "@decky/ui";
-import { useEffect, useState, VFC } from "react";
+import { useEffect, useState, FC } from "react";
 import { FaCog, FaPlus, FaTimesCircle } from "react-icons/fa";
 import { call } from "@decky/api";
 import { IconDialogButton } from "./common/components";
@@ -27,7 +27,7 @@ interface TerminalResult {
   external?: boolean;
 }
 
-const SidePanel: VFC = ({}) => {
+const SidePanel: FC = ({}) => {
   // 
 
   // const onClick = async () => {

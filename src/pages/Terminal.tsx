@@ -8,7 +8,7 @@ import {
   findModuleExport,
 } from "@decky/ui";
 import { call, addEventListener, removeEventListener } from "@decky/api";
-import { VFC, useRef, useState, useEffect } from "react";
+import { FC, useRef, useState, useEffect } from "react";
 import { IDisposable, Terminal as XTermTerminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
@@ -50,7 +50,7 @@ const RELEASE_HOLD_MS = 700;
 // isPageActive warns once when it has to guess from page visibility
 let warnedNoRouter = false;
 
-const Terminal: VFC = () => {
+const Terminal: FC = () => {
   const id = useTerminalId() as string;
   const routerPath = useRouterPath();
   let keyboardManager: any;

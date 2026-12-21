@@ -1,5 +1,5 @@
 import { Focusable } from "@decky/ui";
-import { CSSProperties, VFC, useState } from "react";
+import { CSSProperties, FC, useState } from "react";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft } from "react-icons/fa";
 import { IconDialogButton } from "./components";
 import { Config } from "./config";
@@ -18,7 +18,7 @@ interface Props {
   height: string;
 }
 
-const ExtraKeys: VFC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleModifier, height }) => {
+const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleModifier, height }) => {
   const [openFunctionRow, setOpenFunctionRow] = useState(false);
   const side = config.extra_keys_position !== 'bottom';
   const grid = config.extra_keys_layout === 'grid';

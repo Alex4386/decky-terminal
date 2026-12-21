@@ -98,7 +98,8 @@ bundle `dist/index.js` is built as before and never includes it.
   terminal uses the Decky-events transport. A terminal replays a fixed screen
   (colored prompt, Korean and emoji, a box-drawing meter) and echoes input.
   Unknown RPC names throw, so a renamed call fails the tests.
-- `window.__harness` exposes `calls`, `toasts` and `navigations` to the tests.
+- `window.__harness` exposes `calls`, `toasts` and `navigations` to the tests,
+  and `emit` to push Decky events (e.g. terminal output) into the page.
 
 To look at a page by hand:
 
@@ -120,7 +121,7 @@ error.
 |---|---|
 | `settings.spec.ts` | The 7 section titles and subtitles in order; every row of `settings_rows.ts` in order with its description, control and "From <name>'s fork" line; a toggle writes `append_config`; the reset modal opens and calls `reset_config`; the Extra Keys page |
 | `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one closes the side menu and navigates |
-| `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen; nano/tab keys shown and hidden; shell exited (input dropped); terminal not found; typing echoes |
+| `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen; nano/tab keys shown and hidden; shell exited (input dropped); terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
 Layout checks on each terminal scenario: the terminal box is inside the
 viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row

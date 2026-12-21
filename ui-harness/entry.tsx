@@ -5,7 +5,7 @@
 //   &fullscreen=1                      (page=terminal: press the fullscreen button once loaded)
 import "./globals";
 import { createRoot } from "react-dom/client";
-import { backend, harness } from "./mocks/decky-api";
+import { backend, emit, harness } from "./mocks/decky-api";
 import { setInitialSidebarPage, setRouteParams, staticClasses } from "./mocks/decky-ui";
 import Settings from "../src/pages/Settings";
 import Terminal from "../src/pages/Terminal";
@@ -42,7 +42,7 @@ const view = page === 'terminal' ? <Terminal />
     </div>
     : <Settings />;
 
-(window as any).__harness = harness;
+(window as any).__harness = Object.assign(harness, { emit });
 createRoot(document.getElementById('root')!).render(view);
 harness.ready = true;
 

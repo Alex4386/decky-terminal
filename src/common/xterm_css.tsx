@@ -1,4 +1,4 @@
-import { VFC } from "react";
+import { FC } from "react";
 
 /**
  * Copyright (c) 2014 The xterm.js authors. All rights reserved.
@@ -293,7 +293,7 @@ const css = `
 }
 `
 
-const XTermCSS: VFC = () => {
+const XTermCSS: FC = () => {
     return (
         <style>
             {css}

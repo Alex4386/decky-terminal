@@ -113,7 +113,7 @@ export const showModal = (modal: ReactNode) => {
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   const Close = () => { root.unmount(); host.remove(); };
-  const Update = (next: ReactNode) => root.render(cloneElement(next as ReactElement, { closeModal: Close }));
+  const Update = (next: ReactNode) => root.render(cloneElement(next as ReactElement<{ closeModal?: () => void }>, { closeModal: Close }));
   Update(modal);
   return { Close, Update };
 };

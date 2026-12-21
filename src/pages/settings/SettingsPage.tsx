@@ -3,11 +3,11 @@ import {
     ConfirmModal, DialogButton, Dropdown,
     Focusable, SteamSpinner, TextField, ToggleField, showModal, staticClasses,
   } from "@decky/ui";
-import { VFC, useEffect, useRef, useState } from "react";
+import { FC, useEffect, useRef, useState } from "react";
 import { Config, parsePositiveInt, withDefaults } from "../../common/config";
 import { ROWS, Row, SETTINGS_GROUPS } from "../../common/settings_rows";
 
-const SettingsPage: VFC = () => {
+const SettingsPage: FC = () => {
     const [config, setConfig] = useState<Config | null>(null);
     const [shells, setShells] = useState<string[]>([]);
     const pendingRef = useRef<Partial<Config>>({});

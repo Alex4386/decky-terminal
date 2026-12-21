@@ -3,7 +3,7 @@ import {
     DialogButton,
     Focusable, SteamSpinner, TextField, staticClasses,
   } from "@decky/ui";
-import { VFC, useEffect, useRef, useState } from "react";
+import { FC, useEffect, useRef, useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
 import { IconDialogButton } from "../../common/components";
 import { CustomKey, decodeKeySequence, parseCustomKeys } from "../../common/keys";
@@ -22,7 +22,7 @@ const describeSequence = (send: string): string => {
         .join(" ");
 };
 
-const ExtraKeysPage: VFC = () => {
+const ExtraKeysPage: FC = () => {
     const [customKeys, setCustomKeys] = useState<CustomKey[] | null>(null);
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingKeysRef = useRef<CustomKey[] | null>(null);
