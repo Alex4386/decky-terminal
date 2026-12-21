@@ -17,7 +17,7 @@ below points to a missing file.
 ## Side panel
 
 ![Side panel](../tests/ui/__screenshots__/panel.spec.ts/panel.png)
-Quick access panel: Add Terminal, settings cog, an exited terminal and an external one.
+Quick access panel: the loader's title bar with our settings cog, Add Terminal, an exited terminal and an external one.
 
 ## Settings
 

@@ -14,6 +14,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - **#21** aarch64: the plugin is pure Python and JavaScript, and CI now runs the tests on an aarch64 runner too. (Steam Machine lightstrip support is not done.)
 - **#22** Experimental terminal API: other plugins and scripts can show a pty they own (`external_api`, see [docs/API.md](./docs/API.md)).
 - **#24** Opening a terminal no longer breaks on Steam clients where `useParams()` throws.
+- **#27** Works on the new Steam client with Decky Loader 4 (`@decky/ui` 5) and still on Decky Loader 3: navigation goes through the stock `Navigation` API (the deprecated `Router` is only a fallback), text no longer uses the `staticClasses` entries `@decky/ui` 5 removed, and a failing Add/Remove Terminal shows a toast instead of doing nothing.
 
 ### Features
 
@@ -25,6 +26,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Bell notifications for terminals you aren't looking at; clicking one opens the terminal (`bell_notifications`).
 - Mouse wheel: mouse reports, arrow keys in full-screen apps, or scrollback (`custom_wheel_handling`).
 - Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
+- Stock `@decky/ui` components instead of custom markup: `PanelSectionRow`/`ButtonItem` in the side panel (the settings cog moved to the title bar, next to the loader's back button), `ToggleField`/`DropdownItem`/`TextField` with label and description and Steam's section headers on the settings pages.
 - Settings page rebuilt from one list of rows, grouped into sections with a subtitle each (Shell, Appearance, Input, Extra Keys, Behavior, Privacy, Experimental), a note on options that came from a community fork, and "Reset to defaults".
 - Fork features that were hard-coded can now be turned off: clean environment (`clean_environment`), Tab/Shift+Tab soft keys (`extra_keys_tab`), refocus after the on-screen keyboard closes (`refocus_after_osk`). Nano ^O/^X soft keys are opt-in (`extra_keys_nano`).
 - The terminal refits and sends the new size when the window resizes (e.g. docking to an external display); the captured-input status button stays on one line.
@@ -53,8 +55,8 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 
 - `pnpm build-zip` (`scripts/build-zip.sh`) builds an installable zip without Docker or the Decky CLI.
 - Every CI run uploads an installable zip; tagged versions are released automatically, `-rc` versions as prereleases. See [docs/TESTING.md](./docs/TESTING.md).
-- Browser UI tests (Playwright, 1280x800): screenshots, layout checks and user flows for the side panel, settings and terminal pages; a [screenshot gallery](./docs/SCREENSHOTS.md) of every baseline. See [docs/TESTING.md](./docs/TESTING.md).
-- Dependencies updated to the current Decky plugin template: xterm.js 6, `@decky/api` 1.2, React 19 types, react-icons 5, TypeScript 5.9, rollup 4.71. Still works on stable Steam and Decky Loader 3.x: `@decky/ui` stays on 4.x on purpose, since 5.x needs the new Steam beta and Decky Loader 4. Unused `@xterm/addon-attach` and `rollup-plugin-import-css` were removed.
+- Browser UI tests (Playwright, 1280x800), once per `@decky/ui` flavour (4.x for Loader 3, 5.x for Loader 4): screenshots, layout checks and user flows for the side panel, settings and terminal pages; a [screenshot gallery](./docs/SCREENSHOTS.md) of every baseline. See [docs/TESTING.md](./docs/TESTING.md).
+- Dependencies updated to the current Decky plugin template: xterm.js 6, `@decky/api` 1.2, React 19 types, react-icons 5, TypeScript 5.9, rollup 4.71. Types come from `@decky/ui` 5.x (what Decky Loader 4 injects); the plugin only uses exports that 4.x (Decky Loader 3) has too, and the UI tests run against both. Unused `@xterm/addon-attach` and `rollup-plugin-import-css` were removed.
 
 ### Credits
 

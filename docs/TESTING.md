@@ -88,20 +88,32 @@ pnpm test:ui:update                     # rewrite the screenshot baselines
 (`ui-harness/rollup.config.js` -> `ui-harness/dist/harness.js`); the plugin
 bundle `dist/index.js` is built as before and never includes it.
 
-- `mocks/decky-ui.tsx`: every `@decky/ui` export `src/` uses, as plain DOM
-  styled like Game Mode (`steam.css`: dark background, Steam blue toggles,
-  "Motiva Sans"/Arial, the status header and button-hint footer drawn over
-  the page). `TextField` is a class component with `m_elInput` like Steam's;
-  `findModuleExport` finds nothing, so callers take their fallbacks.
+- `mocks/decky-ui.tsx`: every `@decky/ui` export `src/` uses, rendering the
+  DOM and class names Steam's components do, without the hash suffix
+  (`gamepaddialog_Field` > `FieldLabelRow` > `FieldLabel` + `FieldChildren`,
+  `FieldDescription`; Toggle rail and switch; `DialogDropDown` opening a
+  context menu; `DialogTextInputBase`; `GenericConfirmDialog`; the loader's
+  title bar with its back button and our `titleView`), styled like Game Mode
+  (`steam.css`: dark background, Steam blue toggles, "Motiva Sans"/Arial,
+  the status header and button-hint footer drawn over the page). `TextField`
+  is a class component with `m_elInput` like Steam's; `findModuleExport`
+  finds nothing, so callers take their fallbacks.
+- Two `@decky/ui` flavours (`?dfl=4|5`): 4.x as Decky Loader 3 injects it
+  (old Steam client) and 5.x as Decky Loader 4 does (ES-module Steam
+  client, #27). In 5.x `staticClasses` has no `Text`/`Label`/
+  `PanelSectionTitle` and the deprecated `Router` does nothing, so code that
+  still relies on either fails. Playwright runs every test in both projects
+  (`loader4-dfl5`, `loader3-dfl4`) against the same screenshots.
 - `mocks/decky-api.ts`: an in-memory backend for the RPCs in `main.py`,
   Decky events, and recorded toasts. `get_io_endpoint` returns null, so the
   terminal uses the Decky-events transport. A terminal replays a fixed screen
   (colored prompt, Korean and emoji, a box-drawing meter) and echoes input.
   Unknown RPC names throw, so a renamed call fails the tests.
 - `window.__harness` exposes `calls`, `toasts` and `navigations` (the
-  `Router` calls) to the tests, `emit` to push Decky events (terminal output,
+  `Navigation` calls; `Router.*` when the code falls back to it) to the tests, `emit` to push Decky events (terminal output,
   `terminal_exit#<id>`) into the page, and `backend` to change the fake
-  terminals or config mid-test (e.g. remove the open terminal).
+  terminals or config mid-test (e.g. remove the open terminal, or make an RPC
+  reject with `backend.failing.push('<route>')`).
 
 To look at a page by hand:
 
@@ -115,14 +127,16 @@ pnpm ui:build && pnpm ui:serve     # http://127.0.0.1:4173/
 | `config` | URL-encoded JSON merged into `config.json`, e.g. `{"extra_keys":true,"extra_keys_position":"left"}` |
 | `terminal` | `running` (default), `exited`, `missing` |
 | `fullscreen` | `1` presses the fullscreen button once the terminal is connected |
+| `dfl` | `5` (default; Decky Loader 4) or `4` (Decky Loader 3): the `@decky/ui` flavour |
+| `navigation` | `missing`: `Navigation` is empty, as when `@decky/ui` failed to set it up |
 
 **Scenarios** (`tests/ui/`). Every test fails on a console error or page
 error.
 
 | File | Covers |
 |---|---|
-| `settings.spec.ts` | The 7 section titles and subtitles in order; every row of `settings_rows.ts` in order with its description, control and "From <name>'s fork" line; a toggle, the three kinds of dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
-| `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one closes the side menu and navigates; Add Terminal calls `create_terminal`, lists it and opens it (stays in the panel with `open_terminal_on_create` off); removing a terminal drops it from the list; the cog opens settings |
+| `settings.spec.ts` | The 7 section headers and subtitles in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description, control and "From <name>'s fork" line; a toggle, the three kinds of dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
+| `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one navigates, then closes the side menu; Add Terminal calls `create_terminal`, lists it and opens it through `Navigation` (#27; stays in the panel with `open_terminal_on_create` off); with `Navigation` empty it falls back to `Router`; a failing `create_terminal` shows a toast; removing a terminal drops it from the list; the title-bar cog opens settings |
 | `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
 Layout checks on each terminal scenario: the terminal box is inside the
@@ -168,8 +182,8 @@ baseline.
 
 **What the mocks can't tell you.** They approximate Steam's styles, not copy
 them: fonts, spacing, focus rings and controller navigation differ, the
-on-screen keyboard isn't there, `Dropdown` is a native select, modals aren't
-Steam's, and the I/O is the Decky-events path, not the private WebSocket. Use
+on-screen keyboard isn't there, the dropdown menu and modals only imitate
+Steam's, `SteamSpinner` is text, and the I/O is the Decky-events path, not the private WebSocket. Use
 the screenshots to catch layout regressions and the on-device checklist below
 for how it really looks and feels. Only a device can check:
 

@@ -8,6 +8,9 @@
 Decky Terminal is a terminal emulator plugin for Decky Loader, that allows you to run command line applications while in the game mode, without exiting to KDE or equivalent desktop environment (on non-SteamOS).  
 It is a simple terminal emulator based on [xterm.js](https://xtermjs.org/) and [React](https://reactjs.org/) that runs on top of Decky Loader., allowing you to run some quick command line applications.
 
+### Compatibility
+Works with Decky Loader 4.x (needed by the current Steam client) and Decky Loader 3.x (older Steam clients).
+
 ### Use cases
 Here are some use cases that you can do with Decky Terminal:
 * Quickly run some command-line application in game-mode
