@@ -26,8 +26,16 @@ export enum GamepadButton {
 }
 export type GamepadEvent = CustomEvent<{ button: GamepadButton; is_repeat?: boolean; source?: number }>;
 
-// staticClasses.X -> "dt-X", styled in steam.css
-export const staticClasses: Record<string, string> = new Proxy({}, { get: (_, key) => `dt-${String(key)}` });
+// ?dfl=4|5: the @decky/ui the loader injects as window.DFL. Loader 3 (old Steam client)
+// ships 4.x, Loader 4 (ES-module Steam client) 5.x; the UI tests run both.
+const query = new URLSearchParams(location.search);
+const DFL = query.get('dfl') === '4' ? 4 : 5;
+
+// Steam's class modules, hashed there (quickaccesscontrols_Text_1hJkB); styled in steam.css.
+// 5.x reads them from a static table that has no staticClasses.Text/Label/PanelSectionTitle.
+const classMap = (module: string, keys: string[]) => Object.fromEntries(keys.map((k) => [k, `${module}_${k}`])) as Record<string, string>;
+export const staticClasses = classMap('quickaccessmenu', DFL === 4 ? ['Title', 'Text', 'Label', 'PanelSectionTitle', 'PanelSection'] : ['Title']);
+export const quickAccessControlsClasses = classMap('quickaccesscontrols', ['PanelSection', 'PanelSectionTitle', 'Text', 'PanelSectionRow', 'Label']);
 
 export const Focusable = (props: AnyProps) => <div {...domProps(props)} />;
 
@@ -42,12 +50,12 @@ export const Field = ({ label, description, children, bottomSeparator, childrenL
   </div>;
 
 export const PanelSection = ({ title, children }: AnyProps) =>
-  <div className="dt-PanelSection">
-    {title && <div className="dt-PanelSectionTitle">{title}</div>}
+  <div className={quickAccessControlsClasses.PanelSection}>
+    {title && <div className={quickAccessControlsClasses.PanelSectionTitle}>{title}</div>}
     {children}
   </div>;
 
-export const PanelSectionRow = ({ children }: AnyProps) => <div className="dt-PanelSectionRow">{children}</div>;
+export const PanelSectionRow = ({ children }: AnyProps) => <div className={quickAccessControlsClasses.PanelSectionRow}>{children}</div>;
 
 // Class component like Steam's: Terminal.tsx reads the input through `ref.m_elInput`.
 export class TextField extends Component<AnyProps> {
@@ -136,12 +144,20 @@ export const SidebarNavigation = ({ title, showTitle, pages }: AnyProps) => {
   </div>;
 };
 
-const record = (name: string, args: unknown[]) => (window as any).__harness?.navigations.push([name, ...args]);
+const record = (name: string) => (...args: unknown[]) => { (window as any).__harness?.navigations.push([name, ...args]); };
+// Deprecated in 5.x; a no-op there so code that still relies on it fails the tests (#27)
+const router = (name: string) => DFL === 4 ? record(`Router.${name}`) : () => {};
 export const Router = {
-  Navigate: (path: string) => record('Navigate', [path]),
-  NavigateBackOrOpenMenu: () => record('NavigateBackOrOpenMenu', []),
-  CloseSideMenus: () => record('CloseSideMenus', []),
-  NavigateToExternalWeb: (url: string) => record('NavigateToExternalWeb', [url]),
+  Navigate: router('Navigate'),
+  NavigateBackOrOpenMenu: router('NavigateBackOrOpenMenu'),
+  CloseSideMenus: router('CloseSideMenus'),
+  NavigateToExternalWeb: router('NavigateToExternalWeb'),
+};
+// ?navigation=missing: @decky/ui leaves Navigation empty when its setup throws
+export const Navigation = query.get('navigation') === 'missing' ? {} : {
+  Navigate: record('Navigate'),
+  NavigateBack: record('NavigateBack'),
+  CloseSideMenus: record('CloseSideMenus'),
 };
 
 // No Steam webpack modules here: callers take their fallbacks

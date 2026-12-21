@@ -12,8 +12,9 @@ export const test = base.extend<{ errors: string[] }>({
 });
 export { expect };
 
+// the project picks the @decky/ui flavour the mock imitates (playwright.config.ts)
 export const harnessUrl = (page: string, extra: Record<string, unknown> = {}) => {
-  const params = new URLSearchParams({ page });
+  const params = new URLSearchParams({ page, dfl: String(test.info().project.metadata.dfl) });
   for (const [k, v] of Object.entries(extra)) params.set(k, typeof v === 'string' ? v : JSON.stringify(v));
   return '/?' + params.toString();
 };
@@ -24,7 +25,7 @@ export const calls = (page: Page) => page.evaluate(() => (window as any).__harne
 export const sentInput = async (page: Page) =>
   (await calls(page)).filter(([route]) => route === 'send_terminal_input').map(([, , data]) => data as string);
 
-// Router calls (Navigate, CloseSideMenus, ...) recorded by the @decky/ui mock
+// Navigation calls (Navigate, CloseSideMenus, ...; Router.* on the 4.x fallback) recorded by the @decky/ui mock
 export const navigations = (page: Page) => page.evaluate(() => (window as any).__harness.navigations as unknown[][]);
 
 // patches of every append_config call so far

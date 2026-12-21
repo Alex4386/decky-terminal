@@ -1,7 +1,7 @@
 import { call } from "@decky/api";
 import {
     DialogButton,
-    Focusable, SteamSpinner, TextField, staticClasses,
+    Focusable, SteamSpinner, TextField, quickAccessControlsClasses,
   } from "@decky/ui";
 import { FC, useEffect, useRef, useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
@@ -73,8 +73,8 @@ const ExtraKeysPage: FC = () => {
     return (
         <Focusable style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexDirection: 'column'}}>
             <div>
-                <div className={staticClasses.Text}>Custom Keys</div>
-                <div className={staticClasses.Label}>
+                <div className={quickAccessControlsClasses.Text}>Custom Keys</div>
+                <div className={quickAccessControlsClasses.Label}>
                     Shown in the extra keys row when Extra keys is enabled.
                     Use <code>^X</code> for control keys, <code>\e</code> for escape, <code>\xHH</code> for hex and <code>\r</code> for enter.
                 </div>

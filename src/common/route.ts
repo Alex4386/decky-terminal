@@ -1,4 +1,4 @@
-import { Router, findModuleExport, useParams } from "@decky/ui";
+import { Navigation, Router, findModuleExport, useParams } from "@decky/ui";
 import { Context, createContext, useContext, useRef } from "react";
 
 // @decky/ui derives `useParams` by regex-matching Steam's minified React Router,
@@ -6,9 +6,17 @@ import { Context, createContext, useContext, useRef } from "react";
 // Remember the last terminal we navigated to as a fallback for that case.
 let lastTerminalId: string | undefined;
 
+// Navigation is the stock API on Loader 3 and 4. @decky/ui leaves it empty when its setup
+// fails, so the deprecated Router is only a fallback (issue #27).
+type Nav = Partial<Pick<typeof Navigation, 'Navigate' | 'CloseSideMenus'>> | undefined;
+const nav = (): Nav => (Navigation as Nav)?.Navigate ? Navigation : Router;
+export const navigate = (path: string) => nav()?.Navigate?.(path);
+// call after navigate(): Big Picture can hide the new page otherwise
+export const closeSideMenus = () => nav()?.CloseSideMenus?.();
+
 export const navigateToTerminal = (id: string) => {
   lastTerminalId = id;
-  Router.Navigate("/terminals/" + id);
+  navigate("/terminals/" + id);
 };
 
 export const parseTerminalIdFromPath = (pathname: string | undefined): string | undefined => {

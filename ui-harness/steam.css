@@ -21,10 +21,10 @@ h1 { font-weight: 700; color: #fff; }
 #steam-footer { bottom: 0; height: 40px; justify-content: flex-end; background: #0e141bf2; border-top: 1px solid #23262e; }
 #steam-footer b { display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; background: #3d4450; color: #fff; text-align: center; font-size: 12px; margin-right: 6px; }
 
-.dt-Title { font-size: 20px; font-weight: 700; color: #fff; }
-.dt-Text { font-size: 16px; color: #fff; }
-.dt-Label { font-size: 13px; color: #8b929a; line-height: 1.4; }
-.dt-PanelSectionTitle { font-size: 13px; font-weight: 700; color: #fff; text-transform: uppercase; letter-spacing: .04em; padding: 6px 0; }
+.quickaccessmenu_Title { font-size: 20px; font-weight: 700; color: #fff; }
+.quickaccesscontrols_Text { font-size: 16px; color: #fff; }
+.quickaccesscontrols_Label { font-size: 13px; color: #8b929a; line-height: 1.4; }
+.quickaccesscontrols_PanelSectionTitle { font-size: 13px; font-weight: 700; color: #fff; text-transform: uppercase; letter-spacing: .04em; padding: 6px 0; }
 
 .dt-DialogButton {
   box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 10px 16px;
@@ -85,4 +85,4 @@ body[data-page="panel"] #root { min-height: 100vh; background: #0e141b99; }
   padding: 48px 16px 56px; background: #23262e; box-shadow: -4px 0 16px #0008;
 }
 .dt-QuickAccessHeader { padding: 0 0 12px; margin-bottom: 8px; border-bottom: 1px solid #3d4450; }
-.dt-PanelSection { padding: 0; }
+.quickaccesscontrols_PanelSection { padding: 0; }

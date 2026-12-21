@@ -6,17 +6,17 @@ test('settings page: sections in order, every row, fork credits', async ({ page 
   await page.goto(harnessUrl('settings'));
   await expect(page.getByRole('button', { name: 'Reset to defaults' })).toBeVisible();
 
-  const titles = page.locator('.dt-SidebarContent .dt-PanelSectionTitle');
+  const titles = page.locator('.dt-SidebarContent .quickaccesscontrols_PanelSectionTitle');
   await expect(titles).toHaveText(SETTINGS_GROUPS.map((g) => g.title));
   for (const group of SETTINGS_GROUPS) {
-    const header = page.locator('.dt-SidebarContent .dt-PanelSectionTitle', { hasText: group.title }).locator('..');
-    await expect(header.locator('.dt-Label')).toHaveText(group.subtitle);
+    const header = page.locator('.dt-SidebarContent .quickaccesscontrols_PanelSectionTitle', { hasText: group.title }).locator('..');
+    await expect(header.locator('.quickaccesscontrols_Label')).toHaveText(group.subtitle);
   }
 
   // rows appear in ROWS order, each with its description and a control
-  await expect(page.locator('.dt-SidebarContent .dt-Text')).toHaveText(ROWS.map((r) => r.label));
+  await expect(page.locator('.dt-SidebarContent .quickaccesscontrols_Text')).toHaveText(ROWS.map((r) => r.label));
   for (const row of ROWS) {
-    const item = page.locator('.dt-SidebarContent .dt-Text', { hasText: row.label }).locator('../..');
+    const item = page.locator('.dt-SidebarContent .quickaccesscontrols_Text', { hasText: row.label }).locator('../..');
     await expect(item.getByText(row.description, { exact: true })).toBeVisible();
     const control = { toggle: 'button[role=switch]', shell: 'select', select: 'select', text: 'input', number: 'input' }[row.kind];
     await expect(item.locator(control)).toHaveCount(1);
@@ -30,7 +30,7 @@ test('settings page: sections in order, every row, fork credits', async ({ page 
 });
 
 // the row (label, description, control) of one setting
-const settingRow = (page: Page, label: string) => page.locator('.dt-SidebarContent .dt-Text', { hasText: label }).locator('../..');
+const settingRow = (page: Page, label: string) => page.locator('.dt-SidebarContent .quickaccesscontrols_Text', { hasText: label }).locator('../..');
 
 test('settings page: a toggle writes the config', async ({ page }) => {
   await page.goto(harnessUrl('settings'));

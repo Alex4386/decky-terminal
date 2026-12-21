@@ -4,7 +4,7 @@ import {
   TextField,
   Focusable,
   GamepadButton,
-  staticClasses,
+  quickAccessControlsClasses,
   findModuleExport,
 } from "@decky/ui";
 import { call, addEventListener, removeEventListener } from "@decky/api";
@@ -438,8 +438,9 @@ const Terminal: FC = () => {
       xterm.focus();
       if (localConfig.capture_input) setCapture(true);
       if (fakeInputRef.current) {
-        const inputBox = (fakeInputRef.current as any).m_elInput as HTMLInputElement;
-        if (inputBox.tabIndex !== -1) {
+        // Steam-internal field of TextField: skip if a Steam update renamed it
+        const inputBox = (fakeInputRef.current as any).m_elInput as HTMLInputElement | undefined;
+        if (inputBox && inputBox.tabIndex !== -1) {
           inputBox.tabIndex = -1;
           inputBox.addEventListener("click", () => {
             setFocusToTerminal();
@@ -609,7 +610,7 @@ const Terminal: FC = () => {
           (!fullScreen) ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem'}}>
             <h1 style={{ margin: '1rem 0', whiteSpace: 'nowrap', overflowX: 'hidden', textOverflow: 'ellipsis' }}>
               {title}
-              {shellExit !== null && <span role="status" className={staticClasses.Label}> Shell exited ({shellExit}). Use Back to leave.</span>}
+              {shellExit !== null && <span role="status" className={quickAccessControlsClasses.Label}> Shell exited ({shellExit}). Use Back to leave.</span>}
             </h1>
             <Focusable style={{ fontSize: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
               {captureButton}
@@ -643,8 +644,8 @@ const Terminal: FC = () => {
         {
           config?.handheld_mode &&
             <Focusable style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', paddingTop: fullScreen ? '1em' : '2em' }}>
-              <div className={staticClasses.Text}>Reserved for Virtual Keyboard</div>
-              <div className={staticClasses.Label}>Disable Handheld mode to remove this padding</div>
+              <div className={quickAccessControlsClasses.Text}>Reserved for Virtual Keyboard</div>
+              <div className={quickAccessControlsClasses.Label}>Disable Handheld mode to remove this padding</div>
             </Focusable>
         }
       </div>

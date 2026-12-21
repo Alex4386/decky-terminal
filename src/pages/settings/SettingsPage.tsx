@@ -1,7 +1,7 @@
 import { call } from "@decky/api";
 import {
     ConfirmModal, DialogButton, Dropdown,
-    Focusable, SteamSpinner, TextField, ToggleField, showModal, staticClasses,
+    Focusable, SteamSpinner, TextField, ToggleField, showModal, quickAccessControlsClasses,
   } from "@decky/ui";
 import { FC, useEffect, useRef, useState } from "react";
 import { Config, parsePositiveInt, withDefaults } from "../../common/config";
@@ -100,9 +100,9 @@ const SettingsPage: FC = () => {
             key={row.key}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
             <div>
-                <div className={staticClasses.Text}>{row.label}</div>
-                <div className={staticClasses.Label}>{row.description}</div>
-                {row.source && <div className={staticClasses.Label} style={{ fontSize: '0.8em', opacity: 0.7 }}>From {row.source}'s fork</div>}
+                <div className={quickAccessControlsClasses.Text}>{row.label}</div>
+                <div className={quickAccessControlsClasses.Label}>{row.description}</div>
+                {row.source && <div className={quickAccessControlsClasses.Label} style={{ fontSize: '0.8em', opacity: 0.7 }}>From {row.source}'s fork</div>}
             </div>
             <div style={{ minWidth: row.kind === 'shell' || row.kind === 'select' ? '150px' : '200px' }}>
                 {renderControl(row, config)}
@@ -115,8 +115,8 @@ const SettingsPage: FC = () => {
         <Focusable style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexDirection: 'column'}}>
             {SETTINGS_GROUPS.map((group) => [
                 <div key={`group:${group.id}`}>
-                    <div className={staticClasses.PanelSectionTitle}>{group.title}</div>
-                    <div className={staticClasses.Label}>{group.subtitle}</div>
+                    <div className={quickAccessControlsClasses.PanelSectionTitle}>{group.title}</div>
+                    <div className={quickAccessControlsClasses.Label}>{group.subtitle}</div>
                 </div>,
                 ...ROWS.filter((row) => row.group === group.id).map((row) => renderRow(row, config)),
             ])}

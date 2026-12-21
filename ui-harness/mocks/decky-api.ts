@@ -25,6 +25,8 @@ export const backend = {
   config: {} as Record<string, unknown>,
   terminals: [] as FakeTerminal[],
   shells: ['/bin/bash', '/usr/bin/zsh', '/usr/bin/fish'],
+  // routes that reject, as if the backend raised
+  failing: [] as string[],
 };
 
 const ESC = '\x1b';
@@ -106,6 +108,7 @@ export const call = async <Args extends any[] = [], Return = void>(route: string
   const handler = ROUTES[route];
   // an unknown route fails loudly, like a typo against the real backend
   if (!handler) throw new Error(`fake backend: no route ${route}`);
+  if (backend.failing.includes(route)) throw new Error(`fake backend: ${route} failed`);
   return handler(...args) as Return;
 };
 

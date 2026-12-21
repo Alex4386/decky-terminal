@@ -1,8 +1,4 @@
-import {
-  definePlugin,
-  staticClasses,
-} from "@decky/ui";
-import { call, addEventListener, removeEventListener, toaster } from "@decky/api";
+import { call, definePlugin, addEventListener, removeEventListener, toaster } from "@decky/api";
 import { FaTerminal } from "react-icons/fa";
 import { isTerminalFocused } from "./common/focus";
 import { navigateToTerminal } from "./common/route";
@@ -29,7 +25,6 @@ export default definePlugin(() => {
 
   return {
     name: "Decky Terminal",
-    title: <div className={staticClasses.Title}>Decky Terminal</div>,
     content: <SidePanel />,
     icon: <FaTerminal />,
     onDismount() {

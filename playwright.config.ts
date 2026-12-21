@@ -25,7 +25,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
   },
-  projects: [{ name: 'steam-deck', use: { browserName: 'chromium' } }],
+  // every test runs against both @decky/ui flavours the loader can inject; screenshots are shared
+  projects: [
+    { name: 'loader4-dfl5', metadata: { dfl: 5 }, use: { browserName: 'chromium' } },
+    { name: 'loader3-dfl4', metadata: { dfl: 4 }, use: { browserName: 'chromium' } },
+  ],
   webServer: {
     command: `node ui-harness/serve.mjs ${PORT}`,
     url: `http://127.0.0.1:${PORT}/`,

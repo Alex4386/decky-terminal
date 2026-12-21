@@ -3,13 +3,12 @@ import {
   Field,
   Focusable,
   PanelSection,
-  Router,
 } from "@decky/ui";
 import { useEffect, useState, FC } from "react";
 import { FaCog, FaPlus, FaTimesCircle } from "react-icons/fa";
-import { call } from "@decky/api";
+import { call, toaster } from "@decky/api";
 import { IconDialogButton } from "./common/components";
-import { navigateToTerminal } from "./common/route";
+import { closeSideMenus, navigate, navigateToTerminal } from "./common/route";
 import { withDefaults } from "./common/config";
 
 // interface AddMethodArgs {
@@ -50,23 +49,37 @@ const SidePanel: FC = ({}) => {
     setResult(result);
   }
 
-  const createTerminal = async () => {
-    const id = await call<[], string | null>("create_terminal");
-    if (!id) return;
+  // click handlers: a failure would otherwise vanish as an unhandled rejection
+  const reportFailure = (action: string, e: unknown) => {
+    console.error(`Decky Terminal: ${action} failed`, e);
+    toaster.toast({ title: "Decky Terminal", body: `Could not ${action}: ${e instanceof Error ? e.message : String(e)}` });
+  };
 
-    // refresh either way: the panel stays mounted, so the list would be stale on next open
-    getTerminals();
-    const config = withDefaults(await call<[], Record<string, unknown>>("get_config"));
-    if (config.open_terminal_on_create) {
-      Router.CloseSideMenus();
-      navigateToTerminal(id);
+  const createTerminal = async () => {
+    try {
+      const id = await call<[], string | null>("create_terminal");
+      if (!id) return;
+
+      // refresh either way: the panel stays mounted, so the list would be stale on next open
+      getTerminals();
+      const config = withDefaults(await call<[], Record<string, unknown>>("get_config"));
+      if (config.open_terminal_on_create) {
+        navigateToTerminal(id);
+        closeSideMenus();
+      }
+    } catch (e) {
+      reportFailure("add a terminal", e);
     }
   }
 
   const removeTerminal = async (terminal_id: string) => {
-    const result = await call<[terminal_id: string], boolean>("remove_terminal", terminal_id);
-    if (result) {
-      await getTerminals();
+    try {
+      const result = await call<[terminal_id: string], boolean>("remove_terminal", terminal_id);
+      if (result) {
+        await getTerminals();
+      }
+    } catch (e) {
+      reportFailure("remove the terminal", e);
     }
   }
 
@@ -84,8 +97,8 @@ const SidePanel: FC = ({}) => {
           </div>
         </DialogButton>
         <IconDialogButton onClick={() => {
-          Router.CloseSideMenus();
-          Router.Navigate("/decky-terminal/settings");
+          navigate("/decky-terminal/settings");
+          closeSideMenus();
         }}>
           <FaCog />
         </IconDialogButton>
@@ -98,8 +111,8 @@ const SidePanel: FC = ({}) => {
             <Focusable style={{ width: 'calc(100% - .5rem)', display: 'flex', alignItems: 'stretch', justifyContent: 'center', gap: '1rem' }}>
               <DialogButton
                 onClick={() => {
-                  Router.CloseSideMenus();
                   navigateToTerminal(terminal.id);
+                  closeSideMenus();
                 }}
                 style={{
                   whiteSpace: 'nowrap',
