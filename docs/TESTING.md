@@ -101,7 +101,8 @@ bundle `dist/index.js` is built as before and never includes it.
 - Two `@decky/ui` flavours (`?dfl=4|5`): 4.x as Decky Loader 3 injects it
   (old Steam client) and 5.x as Decky Loader 4 does (ES-module Steam
   client, #27). In 5.x `staticClasses` has no `Text`/`Label`/
-  `PanelSectionTitle` and the deprecated `Router` does nothing, so code that
+  `PanelSectionTitle`, and the mock's `Router` does nothing (real 5.x still
+  has it; this only keeps navigation on the stock `Navigation`), so code that
   still relies on either fails. Playwright runs every test in both projects
   (`loader4-dfl5`, `loader3-dfl4`) against the same screenshots.
 - `mocks/decky-api.ts`: an in-memory backend for the RPCs in `main.py`,

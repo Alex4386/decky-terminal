@@ -14,7 +14,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - **#21** aarch64: the plugin is pure Python and JavaScript, and CI now runs the tests on an aarch64 runner too. (Steam Machine lightstrip support is not done.)
 - **#22** Experimental terminal API: other plugins and scripts can show a pty they own (`external_api`, see [docs/API.md](./docs/API.md)).
 - **#24** Opening a terminal no longer breaks on Steam clients where `useParams()` throws.
-- **#27** Works on the new Steam client with Decky Loader 4 (`@decky/ui` 5) and still on Decky Loader 3: navigation goes through the stock `Navigation` API (the deprecated `Router` is only a fallback), text no longer uses the `staticClasses` entries `@decky/ui` 5 removed, and a failing Add/Remove Terminal shows a toast instead of doing nothing.
+- **#27** Works on the new Steam client with Decky Loader 4 (`@decky/ui` 5) and still on Decky Loader 3: navigation goes through the stock `Navigation` API (the Steam-internal `Router` is only a fallback), text no longer uses the `staticClasses` entries `@decky/ui` 5 removed, and a failing Add/Remove Terminal shows a toast instead of doing nothing.
 
 ### Features
 

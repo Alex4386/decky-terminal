@@ -202,7 +202,8 @@ export const SidebarNavigation = ({ title, showTitle, pages }: AnyProps) => {
 };
 
 const record = (name: string) => (...args: unknown[]) => { (window as any).__harness?.navigations.push([name, ...args]); };
-// Deprecated in 5.x; a no-op there so code that still relies on it fails the tests (#27)
+// 5.x still resolves Router like 4.x; the mock no-ops it there only so code that skips the
+// stock Navigation API fails the tests (#27)
 const router = (name: string) => DFL === 4 ? record(`Router.${name}`) : () => {};
 export const Router = {
   Navigate: router('Navigate'),

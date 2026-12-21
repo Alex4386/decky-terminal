@@ -13,7 +13,7 @@ test('side panel: two terminals, external marked', async ({ page }) => {
   expect(await page.evaluate(() => (window as any).__harness.navigations)).toEqual([['Navigate', '/terminals/term-1'], ['CloseSideMenus']]);
 });
 
-// #27: under 5.x (Loader 4) the mock's Router does nothing, so this only passes through Navigation
+// #27: under 5.x (Loader 4) the mock's Router does nothing (a test guard, not 5.x behaviour), so this only passes through Navigation
 test('side panel: Add Terminal creates one and opens it', async ({ page }) => {
   await page.goto(harnessUrl('panel'));
   await page.getByRole('button', { name: 'Add Terminal' }).click();
