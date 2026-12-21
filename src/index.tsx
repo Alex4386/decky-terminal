@@ -3,7 +3,7 @@ import { FaTerminal } from "react-icons/fa";
 import { isTerminalFocused } from "./common/focus";
 import { navigateToTerminal } from "./common/route";
 import { registerRoutes, unregisterRoutes } from "./routes";
-import SidePanel from "./panel";
+import SidePanel, { TitleView } from "./panel";
 
 // The backend sends only the id (rate-limited, and only if bell_notifications is on);
 // the title is fetched here so it never lands in event logs.
@@ -25,6 +25,7 @@ export default definePlugin(() => {
 
   return {
     name: "Decky Terminal",
+    titleView: <TitleView />,
     content: <SidePanel />,
     icon: <FaTerminal />,
     onDismount() {

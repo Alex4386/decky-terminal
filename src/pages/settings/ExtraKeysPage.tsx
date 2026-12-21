@@ -1,7 +1,7 @@
 import { call } from "@decky/api";
 import {
-    DialogButton,
-    Focusable, SteamSpinner, TextField, quickAccessControlsClasses,
+    ButtonItem, DialogBody, DialogBodyText, DialogControlsSection, DialogControlsSectionHeader,
+    Focusable, SteamSpinner, TextField,
   } from "@decky/ui";
 import { FC, useEffect, useRef, useState } from "react";
 import { FaPlus, FaTrash } from "react-icons/fa";
@@ -71,49 +71,48 @@ const ExtraKeysPage: FC = () => {
 
     if (!customKeys) return <SteamSpinner />;
     return (
-        <Focusable style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexDirection: 'column'}}>
-            <div>
-                <div className={quickAccessControlsClasses.Text}>Custom Keys</div>
-                <div className={quickAccessControlsClasses.Label}>
+        <DialogBody>
+            <DialogControlsSection>
+                <DialogControlsSectionHeader>Custom Keys</DialogControlsSectionHeader>
+                <DialogBodyText>
                     Shown in the extra keys row when Extra keys is enabled.
                     Use <code>^X</code> for control keys, <code>\e</code> for escape, <code>\xHH</code> for hex and <code>\r</code> for enter.
-                </div>
-            </div>
+                </DialogBodyText>
 
-            {
-                customKeys.map((key, index) =>
-                    <Focusable
-                        key={index}
-                        style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <div style={{ width: '120px' }}>
-                            <TextField
-                                label="Label"
-                                value={key.label}
-                                onChange={(e) => updateKey(index, { label: e.target.value })} />
-                        </div>
-                        <div style={{ flexGrow: 1 }}>
-                            <TextField
-                                label="Sends"
-                                description={describeSequence(key.send)}
-                                value={key.send}
-                                onChange={(e) => updateKey(index, { send: e.target.value })} />
-                        </div>
-                        <IconDialogButton onClick={() => removeKey(index)}>
-                            <FaTrash />
-                        </IconDialogButton>
-                    </Focusable>
-                )
-            }
+                {
+                    // custom row: a key's label, sequence and delete button side by side
+                    customKeys.map((key, index) =>
+                        <Focusable
+                            key={index}
+                            style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
+                            <div style={{ width: '120px' }}>
+                                <TextField
+                                    label="Label"
+                                    value={key.label}
+                                    onChange={(e) => updateKey(index, { label: e.target.value })} />
+                            </div>
+                            <div style={{ flexGrow: 1 }}>
+                                <TextField
+                                    label="Sends"
+                                    description={describeSequence(key.send)}
+                                    value={key.send}
+                                    onChange={(e) => updateKey(index, { send: e.target.value })} />
+                            </div>
+                            <IconDialogButton style={{ alignSelf: 'center' }} onClick={() => removeKey(index)}>
+                                <FaTrash />
+                            </IconDialogButton>
+                        </Focusable>
+                    )
+                }
 
-            <Focusable>
-                <DialogButton onClick={addKey}>
+                <ButtonItem layout="below" onClick={addKey}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.5rem'}}>
                         <FaPlus />
                         <span>Add Key</span>
                     </div>
-                </DialogButton>
-            </Focusable>
-        </Focusable>
+                </ButtonItem>
+            </DialogControlsSection>
+        </DialogBody>
     );
   };
 

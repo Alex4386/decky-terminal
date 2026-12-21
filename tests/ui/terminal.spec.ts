@@ -22,7 +22,7 @@ const measure = (page: Page) => page.evaluate(() => {
   const screen = document.querySelector('.xterm-screen')!;
   const box = screen.closest('.xterm')!.parentElement!;
   const rows = document.querySelectorAll('.xterm-rows > div').length;
-  const keys = [...document.querySelectorAll('[data-testid="extra-keys"] .dt-DialogButton')];
+  const keys = [...document.querySelectorAll('[data-testid="extra-keys"] .DialogButton')];
   const scroller = (el: Element) => {
     for (let p = el.parentElement; p; p = p.parentElement) {
       const s = getComputedStyle(p);
@@ -264,7 +264,7 @@ test('window resize refits and sends the new size', async ({ page }) => {
 // Steam opens its on-screen keyboard when a text field is clicked; the page clicks a hidden one
 const watchOskInput = (page: Page) => page.evaluate(() => {
   (window as any).oskClicks = 0;
-  document.querySelector('.dt-TextField input')!.addEventListener('click', () => { (window as any).oskClicks++; });
+  document.querySelector('input.DialogTextInputBase')!.addEventListener('click', () => { (window as any).oskClicks++; });
 });
 const oskClicks = (page: Page) => page.evaluate(() => (window as any).oskClicks as number);
 const terminalFocused = (page: Page) => page.evaluate(() => document.activeElement?.classList.contains('xterm-helper-textarea'));

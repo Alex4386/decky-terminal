@@ -1,8 +1,10 @@
 import {
+  ButtonItem,
   DialogButton,
   Field,
   Focusable,
   PanelSection,
+  PanelSectionRow,
 } from "@decky/ui";
 import { useEffect, useState, FC } from "react";
 import { FaCog, FaPlus, FaTimesCircle } from "react-icons/fa";
@@ -87,64 +89,75 @@ const SidePanel: FC = ({}) => {
     getTerminals();
   }, []);
 
-  return <div style={{ boxSizing: 'border-box', width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-    <Field childrenLayout="inline" childrenContainerWidth="max" highlightOnFocus={false} bottomSeparator="none">
-      <Focusable style={{ marginRight: '.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem' }}>
-        <DialogButton onClick={createTerminal}>
+  return <>
+    <PanelSection>
+      <PanelSectionRow>
+        <ButtonItem layout="below" onClick={createTerminal}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.5rem'}}>
             <FaPlus />
             <span>Add Terminal</span>
           </div>
-        </DialogButton>
-        <IconDialogButton onClick={() => {
-          navigate("/decky-terminal/settings");
-          closeSideMenus();
-        }}>
-          <FaCog />
-        </IconDialogButton>
-      </Focusable>
-    </Field>
+        </ButtonItem>
+      </PanelSectionRow>
+    </PanelSection>
     <PanelSection title="Active Terminals">
       {
-        result.map((terminal) => 
-          <Field key={terminal.id} childrenLayout="inline" childrenContainerWidth="max">
-            <Focusable style={{ width: 'calc(100% - .5rem)', display: 'flex', alignItems: 'stretch', justifyContent: 'center', gap: '1rem' }}>
-              <DialogButton
-                onClick={() => {
-                  navigateToTerminal(terminal.id);
-                  closeSideMenus();
-                }}
-                style={{
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  width: 0,
-                  flexGrow: 1,
-                }}
-              >
-                { terminal.title ?? terminal.id }{ terminal.external ? ' (external)' : '' }
-              </DialogButton>
+        result.map((terminal) =>
+          <PanelSectionRow key={terminal.id}>
+            <Field childrenLayout="inline" childrenContainerWidth="max">
+              {/* custom row: the title opens the terminal, so it can't be a Field label */}
+              <Focusable style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: '1rem' }}>
+                <DialogButton
+                  onClick={() => {
+                    navigateToTerminal(terminal.id);
+                    closeSideMenus();
+                  }}
+                  style={{
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    width: 0,
+                    flexGrow: 1,
+                  }}
+                >
+                  { terminal.title ?? terminal.id }{ terminal.external ? ' (external)' : '' }
+                </DialogButton>
 
-              <IconDialogButton
-                onClick={() => {
-                  removeTerminal(terminal.id)
-                }}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  padding: '5px',
-                  minWidth: 'auto',
-                }}
-              >
-                <FaTimesCircle />
-              </IconDialogButton>
-            </Focusable>
-          </Field>
+                <IconDialogButton
+                  onClick={() => {
+                    removeTerminal(terminal.id)
+                  }}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    padding: '5px',
+                    minWidth: 'auto',
+                  }}
+                >
+                  <FaTimesCircle />
+                </IconDialogButton>
+              </Focusable>
+            </Field>
+          </PanelSectionRow>
         )
       }
     </PanelSection>
-  </div>;
+  </>;
 };
+
+// The loader's title bar shows this after its back button; the same button style as its own store/settings buttons
+export const TitleView: FC = () => <>
+  <div style={{ marginRight: 'auto', flex: 0.9 }}>Decky Terminal</div>
+  <DialogButton
+    style={{ height: '28px', width: '40px', minWidth: 0, padding: '10px 12px' }}
+    onClick={() => {
+      navigate("/decky-terminal/settings");
+      closeSideMenus();
+    }}
+  >
+    <FaCog style={{ marginTop: '-4px', display: 'block' }} />
+  </DialogButton>
+</>;
 
 export default SidePanel;

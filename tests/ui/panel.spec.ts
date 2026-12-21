@@ -44,8 +44,8 @@ test('side panel: remove a terminal', async ({ page }) => {
 
 test('side panel: settings cog opens the settings page', async ({ page }) => {
   await page.goto(harnessUrl('panel'));
-  // the icon-only button beside Add Terminal
-  await page.getByRole('button', { name: 'Add Terminal' }).locator('..').getByRole('button').nth(1).click();
+  // the cog in the loader's title bar, after its back button
+  await page.locator('.quickaccessmenu_Title').getByRole('button').nth(1).click();
   expect(await navigations(page)).toEqual([['Navigate', '/decky-terminal/settings'], ['CloseSideMenus']]);
 });
 

@@ -1,6 +1,8 @@
-// Browser stand-in for @decky/ui: every export src/ uses, as plain DOM styled
-// like Game Mode (ui-harness/steam.css). Props follow the real components.
-import { Component, ReactElement, ReactNode, cloneElement, useState } from "react";
+// Browser stand-in for @decky/ui: every export src/ uses, rendering the DOM and class
+// names Steam's components do (unhashed), styled like Game Mode in ui-harness/steam.css.
+// Props follow the real components.
+import { Component, ReactElement, ReactNode, cloneElement, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 type AnyProps = Record<string, any>;
@@ -36,18 +38,40 @@ const DFL = query.get('dfl') === '4' ? 4 : 5;
 const classMap = (module: string, keys: string[]) => Object.fromEntries(keys.map((k) => [k, `${module}_${k}`])) as Record<string, string>;
 export const staticClasses = classMap('quickaccessmenu', DFL === 4 ? ['Title', 'Text', 'Label', 'PanelSectionTitle', 'PanelSection'] : ['Title']);
 export const quickAccessControlsClasses = classMap('quickaccesscontrols', ['PanelSection', 'PanelSectionTitle', 'Text', 'PanelSectionRow', 'Label']);
+const g = classMap('gamepaddialog', [
+  'Field', 'WithFirstRow', 'WithChildrenBelow', 'ChildrenWidthGrow', 'WithBottomSeparatorStandard', 'WithBottomSeparatorThick',
+  'StandardPadding', 'CompactPadding', 'HighlightOnFocus', 'FieldLabelRow', 'FieldLabel', 'FieldChildren', 'FieldDescription',
+  'Toggle', 'ToggleRail', 'ToggleSwitch', 'On', 'Disabled',
+]);
+const cx = (...names: unknown[]) => names.filter(Boolean).join(' ');
 
 export const Focusable = (props: AnyProps) => <div {...domProps(props)} />;
 
+// Steam's global button classes; DialogButton is the Secondary variant
 export const DialogButton = ({ className, ...props }: AnyProps) =>
-  <button type="button" className={`dt-DialogButton ${className ?? ''}`} {...domProps(props)} />;
+  <button type="button" className={cx('DialogButton _DialogLayout Secondary', className)} {...domProps(props)} />;
 
-export const Field = ({ label, description, children, bottomSeparator, childrenLayout, className, style }: AnyProps) =>
-  <div className={`dt-Field ${bottomSeparator === 'none' ? '' : 'dt-Field-separator'} ${className ?? ''}`} style={style}>
-    {label && <div className="dt-FieldLabel">{label}</div>}
-    <div className={childrenLayout === 'below' ? '' : 'dt-FieldChildren'}>{children}</div>
-    {description && <div className="dt-FieldDescription">{description}</div>}
+// Field > FieldLabelRow > FieldLabel + FieldChildren (or children below), then FieldDescription
+export const Field = ({ label, description, children, icon, bottomSeparator = 'standard', childrenLayout, childrenContainerWidth,
+  padding = 'standard', highlightOnFocus = true, className, style }: AnyProps) => {
+  const below = childrenLayout === 'below';
+  return <div className={cx(g.Field, label != null && g.WithFirstRow, below && g.WithChildrenBelow,
+    childrenContainerWidth === 'max' && g.ChildrenWidthGrow, bottomSeparator === 'standard' && g.WithBottomSeparatorStandard,
+    bottomSeparator === 'thick' && g.WithBottomSeparatorThick, padding === 'standard' && g.StandardPadding,
+    padding === 'compact' && g.CompactPadding, highlightOnFocus && g.HighlightOnFocus, className)} style={style}>
+    {(label != null || !below) && <div className={g.FieldLabelRow}>
+      {label != null && <div className={g.FieldLabel}>{icon}{label}</div>}
+      {!below && <div className={g.FieldChildren}>{children}</div>}
+    </div>}
+    {below && <div className={g.FieldChildren}>{children}</div>}
+    {description && <div className={g.FieldDescription}>{description}</div>}
   </div>;
+};
+
+export const ButtonItem = ({ layout, children, onClick, disabled, ...field }: AnyProps) =>
+  <Field {...field} childrenLayout={layout} childrenContainerWidth="max">
+    <DialogButton onClick={onClick} disabled={disabled}>{children}</DialogButton>
+  </Field>;
 
 export const PanelSection = ({ title, children }: AnyProps) =>
   <div className={quickAccessControlsClasses.PanelSection}>
@@ -57,61 +81,94 @@ export const PanelSection = ({ title, children }: AnyProps) =>
 
 export const PanelSectionRow = ({ children }: AnyProps) => <div className={quickAccessControlsClasses.PanelSectionRow}>{children}</div>;
 
+// Steam's global dialog divs (DialogBody, DialogControlsSection, ...): plain divs with that class
+const dialogDiv = (name: string) => ({ className, ...props }: AnyProps) => <div className={cx(name, className)} {...domProps(props)} />;
+export const DialogBody = dialogDiv('DialogBody');
+export const DialogBodyText = dialogDiv('DialogBodyText');
+export const DialogControlsSection = dialogDiv('DialogControlsSection');
+export const DialogControlsSectionHeader = dialogDiv('DialogControlsSectionHeader');
+
 // Class component like Steam's: Terminal.tsx reads the input through `ref.m_elInput`.
 export class TextField extends Component<AnyProps> {
   m_elInput: HTMLInputElement | null = null;
   render() {
-    const { label, description, style, className, mustBeNumeric, onClick, ...rest } = this.props;
-    return <div className={`dt-TextField ${className ?? ''}`} style={style}>
-      {label && <div className="dt-FieldLabel">{label}</div>}
+    const { label, description, style, className, mustBeNumeric, ...rest } = this.props;
+    return <Field label={label} description={description} childrenLayout="below" className={className} style={style}>
       <input
         {...domProps(rest)}
         ref={(el) => { this.m_elInput = el; }}
         inputMode={mustBeNumeric ? 'numeric' : undefined}
-        onClick={onClick}
-        className="dt-TextInput" />
-      {description && <div className="dt-FieldDescription">{description}</div>}
-    </div>;
+        className="DialogInput DialogTextInputBase" />
+    </Field>;
   }
 }
 
-export const ToggleField = ({ label, description, checked, disabled, onChange }: AnyProps) =>
-  <div className="dt-ToggleField">
-    {label && <div className="dt-FieldLabel">{label}</div>}
-    <button
-      type="button"
+// role/aria are harness additions so tests can find the switch
+export const ToggleField = ({ checked, disabled, onChange, ...field }: AnyProps) =>
+  <Field {...field}>
+    <div
       role="switch"
       aria-checked={Boolean(checked)}
-      disabled={disabled}
-      className={`dt-Toggle ${checked ? 'dt-Toggle-on' : ''}`}
-      onClick={() => onChange?.(!checked)}>
-      <span className="dt-ToggleKnob" />
-    </button>
-    {description && <div className="dt-FieldDescription">{description}</div>}
-  </div>;
+      aria-disabled={Boolean(disabled)}
+      tabIndex={0}
+      className={cx(g.Toggle, checked && g.On, disabled && g.Disabled)}
+      onClick={() => { if (!disabled) onChange?.(!checked); }}>
+      <div className={g.ToggleRail} />
+      <div className={g.ToggleSwitch} />
+    </div>
+  </Field>;
 
-// Steam opens a context menu; a native select keeps the same option/onChange contract.
-export const Dropdown = ({ rgOptions, selectedOption, onChange, disabled }: AnyProps) =>
-  <select
-    className="dt-Dropdown"
-    disabled={disabled}
-    value={String(rgOptions.findIndex((o: AnyProps) => o.data === selectedOption))}
-    onChange={(e) => onChange?.(rgOptions[Number(e.target.value)])}>
-    {rgOptions.map((o: AnyProps, i: number) => <option key={i} value={String(i)}>{o.label}</option>)}
-  </select>;
+// A button showing the choice; the options open in a context menu under it
+export const Dropdown = ({ rgOptions, selectedOption, onChange, disabled, strDefaultLabel }: AnyProps) => {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const rect = open ? button.current!.getBoundingClientRect() : null;
+  return <>
+    <button ref={button} type="button" className="DialogDropDown _DialogInputContainer" disabled={disabled}
+      aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(true)}>
+      <div className="DialogDropDown_CurrentDisplay">{rgOptions.find((o: AnyProps) => o.data === selectedOption)?.label ?? strDefaultLabel}</div>
+      <div className="DialogDropDown_Arrow">
+        <svg viewBox="0 0 36 36" width="16" height="16"><path d="M8 13l10 10 10-10" fill="none" stroke="currentColor" strokeWidth="4" /></svg>
+      </div>
+    </button>
+    {rect && createPortal(
+      <div className="contextMenuContainer" onClick={() => setOpen(false)}>
+        <div className="contextMenu" role="menu" style={{ top: rect.bottom, left: rect.left, minWidth: rect.width }}>
+          {rgOptions.map((o: AnyProps, i: number) =>
+            <div key={i} role="menuitemradio" aria-checked={o.data === selectedOption}
+              className={cx('contextMenuItem', o.data === selectedOption && 'active')}
+              onClick={() => onChange?.(o)}>{o.label}</div>)}
+        </div>
+      </div>, document.body)}
+  </>;
+};
+
+export const DropdownItem = ({ rgOptions, selectedOption, onChange, disabled, strDefaultLabel, ...field }: AnyProps) =>
+  <Field {...field}>
+    <Dropdown {...{ rgOptions, selectedOption, onChange, disabled, strDefaultLabel }} />
+  </Field>;
 
 export const SteamSpinner = () => <div className="dt-SteamSpinner" role="progressbar">Loading…</div>;
 
+// Steam's GenericConfirmDialog markup
 export const ConfirmModal = (props: AnyProps) => {
   const close = () => props.closeModal?.();
-  return <div className="dt-ModalOverlay" onClick={() => { props.onCancel?.(); close(); }}>
-    <div className={`dt-Modal ${props.bDestructiveWarning ? 'dt-Modal-destructive' : ''}`} role="dialog" onClick={(e) => e.stopPropagation()}>
-      <div className="dt-ModalTitle">{props.strTitle}</div>
-      <div className="dt-ModalDescription">{props.strDescription}</div>
-      {props.children}
-      <div className="dt-ModalButtons">
-        <DialogButton className="dt-ModalOK" onClick={() => { props.onOK?.(); close(); }}>{props.strOKButtonText ?? 'Confirm'}</DialogButton>
-        <DialogButton onClick={() => { props.onCancel?.(); close(); }}>{props.strCancelButtonText ?? 'Cancel'}</DialogButton>
+  const cancel = () => { props.onCancel?.(); close(); };
+  return <div className="ModalPosition" onClick={cancel}>
+    <div className="ModalPosition_Content" onClick={(e) => e.stopPropagation()}>
+      <div className="DialogContent _DialogLayout GenericConfirmDialog" role="dialog">
+        <div className="DialogHeader">{props.strTitle}</div>
+        <div className="DialogBody">
+          <div className="DialogBodyText">{props.strDescription}</div>
+          {props.children}
+        </div>
+        <div className="DialogFooter">
+          <div className="DialogTwoColLayout">
+            <button type="button" className={cx('DialogButton _DialogLayout Primary', props.bDestructiveWarning && 'Destructive')}
+              onClick={() => { props.onOK?.(); close(); }}>{props.strOKButtonText ?? 'Confirm'}</button>
+            <DialogButton onClick={cancel}>{props.strCancelButtonText ?? 'Cancel'}</DialogButton>
+          </div>
+        </div>
       </div>
     </div>
   </div>;

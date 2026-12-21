@@ -2,23 +2,37 @@ import { Page } from '@playwright/test';
 import { test, expect, harnessUrl, calls, savedConfig } from './fixtures';
 import { ROWS, SETTINGS_GROUPS } from '../../src/common/settings_rows';
 
+// the field (label, description, control) of one setting
+const exactly = (text: string) => new RegExp('^' + text.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&') + '$');
+const settingRow = (page: Page, label: string) => page.locator('.dt-SidebarContent .gamepaddialog_Field')
+  .filter({ has: page.locator('.gamepaddialog_FieldLabel', { hasText: exactly(label) }) });
+
+// Steam's dropdown: open its menu, pick an option
+const choose = async (page: Page, label: string, option: string) => {
+  await settingRow(page, label).locator('.DialogDropDown').click();
+  await page.getByRole('menu').getByRole('menuitemradio', { name: option, exact: true }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+};
+
 test('settings page: sections in order, every row, fork credits', async ({ page }) => {
   await page.goto(harnessUrl('settings'));
   await expect(page.getByRole('button', { name: 'Reset to defaults' })).toBeVisible();
 
-  const titles = page.locator('.dt-SidebarContent .quickaccesscontrols_PanelSectionTitle');
-  await expect(titles).toHaveText(SETTINGS_GROUPS.map((g) => g.title));
-  for (const group of SETTINGS_GROUPS) {
-    const header = page.locator('.dt-SidebarContent .quickaccesscontrols_PanelSectionTitle', { hasText: group.title }).locator('..');
-    await expect(header.locator('.quickaccesscontrols_Label')).toHaveText(group.subtitle);
+  const sections = page.locator('.dt-SidebarContent .DialogControlsSection');
+  await expect(sections.locator('.DialogControlsSectionHeader')).toHaveText(SETTINGS_GROUPS.map((g) => g.title));
+  await expect(sections.locator('.DialogBodyText')).toHaveText(SETTINGS_GROUPS.map((g) => g.subtitle));
+  for (const [i, group] of SETTINGS_GROUPS.entries()) {
+    await expect(sections.nth(i).locator('.gamepaddialog_FieldLabel'))
+      .toHaveText(ROWS.filter((r) => r.group === group.id).map((r) => r.label));
   }
 
-  // rows appear in ROWS order, each with its description and a control
-  await expect(page.locator('.dt-SidebarContent .quickaccesscontrols_Text')).toHaveText(ROWS.map((r) => r.label));
+  // rows appear in ROWS order, each a stock field with its description and a control
+  await expect(page.locator('.dt-SidebarContent .gamepaddialog_FieldLabel')).toHaveText(ROWS.map((r) => r.label));
   for (const row of ROWS) {
-    const item = page.locator('.dt-SidebarContent .quickaccesscontrols_Text', { hasText: row.label }).locator('../..');
-    await expect(item.getByText(row.description, { exact: true })).toBeVisible();
-    const control = { toggle: 'button[role=switch]', shell: 'select', select: 'select', text: 'input', number: 'input' }[row.kind];
+    const item = settingRow(page, row.label);
+    // the fork credit is the description's last line
+    await expect(item.locator('.gamepaddialog_FieldDescription')).toHaveText(row.description + (row.source ? `From ${row.source}'s fork` : ''));
+    const control = { toggle: '[role=switch]', shell: '.DialogDropDown', select: '.DialogDropDown', text: 'input', number: 'input' }[row.kind];
     await expect(item.locator(control)).toHaveCount(1);
     if (row.source) await expect(item.getByText(`From ${row.source}'s fork`, { exact: true })).toBeVisible();
   }
@@ -28,9 +42,6 @@ test('settings page: sections in order, every row, fork credits', async ({ page 
   await page.addStyleTag({ content: '#steam-footer { display: none }' });
   await expect(page).toHaveScreenshot('settings.png', { fullPage: true });
 });
-
-// the row (label, description, control) of one setting
-const settingRow = (page: Page, label: string) => page.locator('.dt-SidebarContent .quickaccesscontrols_Text', { hasText: label }).locator('../..');
 
 test('settings page: a toggle writes the config', async ({ page }) => {
   await page.goto(harnessUrl('settings'));
@@ -55,14 +66,14 @@ test('settings page: reset modal', async ({ page }) => {
 
 test('settings page: dropdowns write the chosen option', async ({ page }) => {
   await page.goto(harnessUrl('settings'));
-  await settingRow(page, 'Default Shell').locator('select').selectOption({ label: '/usr/bin/zsh' });
-  await settingRow(page, 'Extra Keys Position').locator('select').selectOption({ label: 'Right' });
-  await settingRow(page, 'Terminal I/O').locator('select').selectOption({ label: 'Decky events' });
+  await choose(page, 'Default Shell', '/usr/bin/zsh');
+  await choose(page, 'Extra Keys Position', 'Right');
+  await choose(page, 'Terminal I/O', 'Decky events');
   // dropdowns save at once, one call each
   expect(await savedConfig(page)).toEqual([
     { default_shell: '/usr/bin/zsh' }, { extra_keys_position: 'right' }, { io_transport: 'decky' },
   ]);
-  await expect(settingRow(page, 'Extra Keys Position').locator('select option:checked')).toHaveText('Right');
+  await expect(settingRow(page, 'Extra Keys Position').locator('.DialogDropDown')).toHaveText('Right');
 });
 
 test('settings page: number fields drop invalid input and save debounced', async ({ page }) => {
@@ -115,7 +126,7 @@ test('settings page: cancelling reset keeps the config', async ({ page }) => {
 test('extra keys page: add and delete a key', async ({ page }) => {
   await page.goto(harnessUrl('extrakeys'));
   // a key row: Label and Sends fields plus the delete button
-  const rows = page.locator('.dt-SidebarContent div:has(> div > .dt-TextField)');
+  const rows = page.locator('.dt-SidebarContent .DialogControlsSection > div:has(input)');
   await expect(rows).toHaveCount(2);
   await page.getByRole('button', { name: 'Add Key' }).click();
   await expect(rows).toHaveCount(3);

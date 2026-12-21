@@ -6,10 +6,11 @@
 import "./globals";
 import { createRoot } from "react-dom/client";
 import { backend, emit, harness } from "./mocks/decky-api";
-import { setInitialSidebarPage, setRouteParams, staticClasses } from "./mocks/decky-ui";
+import { DialogButton, Focusable, setInitialSidebarPage, setRouteParams, staticClasses } from "./mocks/decky-ui";
+import { FaArrowLeft } from "react-icons/fa";
 import Settings from "../src/pages/Settings";
 import Terminal from "../src/pages/Terminal";
-import SidePanel from "../src/panel";
+import SidePanel, { TitleView } from "../src/panel";
 
 const params = new URLSearchParams(location.search);
 const page = params.get('page') ?? 'settings';
@@ -37,8 +38,14 @@ document.body.dataset.page = page;
 const view = page === 'terminal' ? <Terminal />
   : page === 'panel'
     ? <div className="dt-QuickAccess">
-      <div className="dt-QuickAccessHeader"><div className={staticClasses.Title}>Decky Terminal</div></div>
-      <SidePanel />
+      {/* the loader's PluginView: its TitleView (back button, then the plugin's titleView) over the content */}
+      <Focusable className={staticClasses.Title} style={{ display: 'flex', paddingRight: '16px', position: 'sticky', top: '0px' }}>
+        <DialogButton style={{ height: '28px', width: '40px', minWidth: 0, padding: '10px 12px' }}>
+          <FaArrowLeft style={{ marginTop: '-4px', display: 'block' }} />
+        </DialogButton>
+        <TitleView />
+      </Focusable>
+      <div style={{ paddingTop: '16px' }}><SidePanel /></div>
     </div>
     : <Settings />;
 
