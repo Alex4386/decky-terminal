@@ -489,17 +489,28 @@ const Terminal: FC = () => {
     };
   }, [keyboardManager, id, refocusAfterOsk]);
 
-  // Refit after React applied the padding for the current config/fullscreen state.
+  // Refit after React applied the padding for the current config/fullscreen state,
+  // and when the window resizes (e.g. docking to an external display).
   useEffect(() => {
     if (!loaded || !config) return;
-    const frame = requestAnimationFrame(() => {
+    const refit = () => {
       try {
         fitToScreen(fullScreen, config);
       } catch (e) {
         console.error(e);
       }
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    let frame = requestAnimationFrame(refit);
+    const view = xtermDiv.current?.ownerDocument.defaultView;
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(refit);
+    };
+    view?.addEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      view?.removeEventListener('resize', onResize);
+    };
   }, [loaded, config, fullScreen]);
 
   const openKeyboard = () => {
@@ -583,7 +594,7 @@ const Terminal: FC = () => {
     height={terminalHeight} />;
 
   const captureButton = config?.capture_input && shellExit === null &&
-    <DialogButton style={{ minWidth: '1rem', width: 'auto', minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={() => setCapture(!capturedRef.current)}>
+    <DialogButton style={{ minWidth: '1rem', width: 'auto', minHeight: '28px', padding: '2px 8px', fontSize: '12px', whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => setCapture(!capturedRef.current)}>
       {captured
         ? 'Input captured: Ctrl+Shift+F10' + (config.gamepad_ab_keys ? ' or hold B' : '') + ' releases'
         : 'Steam navigation: tap to capture'}

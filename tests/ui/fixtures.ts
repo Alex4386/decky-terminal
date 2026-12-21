@@ -23,3 +23,10 @@ export const calls = (page: Page) => page.evaluate(() => (window as any).__harne
 
 export const sentInput = async (page: Page) =>
   (await calls(page)).filter(([route]) => route === 'send_terminal_input').map(([, , data]) => data as string);
+
+// Router calls (Navigate, CloseSideMenus, ...) recorded by the @decky/ui mock
+export const navigations = (page: Page) => page.evaluate(() => (window as any).__harness.navigations as unknown[][]);
+
+// patches of every append_config call so far
+export const savedConfig = async (page: Page) =>
+  (await calls(page)).filter(([route]) => route === 'append_config').map(([, patch]) => patch as Record<string, unknown>);

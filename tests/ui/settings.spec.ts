@@ -1,4 +1,5 @@
-import { test, expect, harnessUrl, calls } from './fixtures';
+import { Page } from '@playwright/test';
+import { test, expect, harnessUrl, calls, savedConfig } from './fixtures';
 import { ROWS, SETTINGS_GROUPS } from '../../src/common/settings_rows';
 
 test('settings page: sections in order, every row, fork credits', async ({ page }) => {
@@ -28,9 +29,12 @@ test('settings page: sections in order, every row, fork credits', async ({ page 
   await expect(page).toHaveScreenshot('settings.png', { fullPage: true });
 });
 
+// the row (label, description, control) of one setting
+const settingRow = (page: Page, label: string) => page.locator('.dt-SidebarContent .dt-Text', { hasText: label }).locator('../..');
+
 test('settings page: a toggle writes the config', async ({ page }) => {
   await page.goto(harnessUrl('settings'));
-  const row = page.locator('.dt-SidebarContent .dt-Text', { hasText: 'Enable Extra keys' }).locator('../..');
+  const row = settingRow(page, 'Enable Extra keys');
   await row.getByRole('switch').click();
   await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   expect(await calls(page)).toContainEqual(['append_config', { extra_keys: true }]);
@@ -47,6 +51,85 @@ test('settings page: reset modal', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Reset' }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await calls(page)).map(([r]) => r)).toContain('reset_config');
+});
+
+test('settings page: dropdowns write the chosen option', async ({ page }) => {
+  await page.goto(harnessUrl('settings'));
+  await settingRow(page, 'Default Shell').locator('select').selectOption({ label: '/usr/bin/zsh' });
+  await settingRow(page, 'Extra Keys Position').locator('select').selectOption({ label: 'Right' });
+  await settingRow(page, 'Terminal I/O').locator('select').selectOption({ label: 'Decky events' });
+  // dropdowns save at once, one call each
+  expect(await savedConfig(page)).toEqual([
+    { default_shell: '/usr/bin/zsh' }, { extra_keys_position: 'right' }, { io_transport: 'decky' },
+  ]);
+  await expect(settingRow(page, 'Extra Keys Position').locator('select option:checked')).toHaveText('Right');
+});
+
+test('settings page: number fields drop invalid input and save debounced', async ({ page }) => {
+  await page.goto(harnessUrl('settings'));
+  const fontSize = settingRow(page, 'Font Size').locator('input');
+  for (const bad of ['abc', '0', '-3']) {
+    await fontSize.fill(bad);
+    await expect(fontSize).toHaveValue('');
+  }
+  await fontSize.fill('14');
+  await expect(fontSize).toHaveValue('14');
+  // the edits above land as one write with the last value
+  await expect.poll(() => savedConfig(page), { timeout: 3000 }).toEqual([{ font_size: 14 }]);
+
+  const scrollback = settingRow(page, 'Scrollback').locator('input');
+  await expect(scrollback).toHaveValue('5000');
+  await scrollback.fill('x');
+  await expect(scrollback).toHaveValue('');
+  await expect.poll(() => savedConfig(page), { timeout: 3000 }).toContainEqual({ scrollback: null });
+});
+
+test('settings page: text field saves when leaving the page before the debounce', async ({ page }) => {
+  await page.goto(harnessUrl('settings'));
+  await settingRow(page, 'Font Family').locator('input').fill('Hack');
+  expect(await savedConfig(page)).toEqual([]);
+  // switching pages unmounts the settings page, which flushes the pending edit
+  await page.getByRole('button', { name: 'Extra Keys', exact: true }).click();
+  expect(await savedConfig(page)).toEqual([{ font_family: 'Hack' }]);
+});
+
+test('settings page: reset to defaults reloads the defaults', async ({ page }) => {
+  await page.goto(harnessUrl('settings', { config: { extra_keys: true } }));
+  const toggle = settingRow(page, 'Enable Extra keys').getByRole('switch');
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Reset to defaults' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(await page.evaluate(() => (window as any).__harness.backend.config)).toEqual({});
+});
+
+test('settings page: cancelling reset keeps the config', async ({ page }) => {
+  await page.goto(harnessUrl('settings', { config: { extra_keys: true } }));
+  await page.getByRole('button', { name: 'Reset to defaults' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(settingRow(page, 'Enable Extra keys').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  expect((await calls(page)).map(([r]) => r)).not.toContain('reset_config');
+});
+
+test('extra keys page: add and delete a key', async ({ page }) => {
+  await page.goto(harnessUrl('extrakeys'));
+  // a key row: Label and Sends fields plus the delete button
+  const rows = page.locator('.dt-SidebarContent div:has(> div > .dt-TextField)');
+  await expect(rows).toHaveCount(2);
+  await page.getByRole('button', { name: 'Add Key' }).click();
+  await expect(rows).toHaveCount(3);
+  await rows.nth(2).locator('input').nth(0).fill('ls');
+  await rows.nth(2).locator('input').nth(1).fill('ls\\r');
+  // the Sends description spells out control characters
+  await expect(rows.nth(2).getByText('l s 0x0d', { exact: true })).toBeVisible();
+
+  await rows.nth(0).getByRole('button').click(); // delete "q!"
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('input').nth(0)).toHaveValue('tmux');
+  await expect.poll(() => savedConfig(page), { timeout: 3000 }).toEqual([
+    { custom_keys: [{ label: 'tmux', send: '^B' }, { label: 'ls', send: 'ls\\r' }] },
+  ]);
 });
 
 test('extra keys page: custom keys', async ({ page }) => {

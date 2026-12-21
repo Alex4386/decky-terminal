@@ -42,7 +42,8 @@ const view = page === 'terminal' ? <Terminal />
     </div>
     : <Settings />;
 
-(window as any).__harness = Object.assign(harness, { emit });
+// backend: tests change terminals/config mid-run (e.g. remove the open terminal)
+(window as any).__harness = Object.assign(harness, { emit, backend });
 createRoot(document.getElementById('root')!).render(view);
 harness.ready = true;
 
