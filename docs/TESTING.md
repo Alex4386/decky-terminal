@@ -14,7 +14,7 @@ pnpm build
 pnpm test             # frontend + backend
 pnpm test:frontend    # node --test tests/frontend/
 pnpm test:backend     # python3 -m unittest discover -s tests -t . -v
-pnpm test:ui          # UI screenshots and layout checks in Chromium (not part of `pnpm test`)
+pnpm test:ui          # UI screenshots, layout checks and user flows in Chromium (not part of `pnpm test`)
 ```
 
 Decky Loader runs the backend with Python 3.11 and ships aiohttp. To match it
@@ -36,7 +36,7 @@ stripping; tested modules must not import `@decky/*` or React):
 | File | Covers |
 |---|---|
 | `config.test.ts` | `withDefaults`: junk input, wrong types, enum fallbacks, experimental keys default off |
-| `docs.test.ts` | README's configuration table has a row for every config key with the right default and experimental flag; this file lists every experimental key |
+| `docs.test.ts` | README's configuration table has a row for every config key with the right default and experimental flag; this file lists every experimental key; `docs/SCREENSHOTS.md` shows every UI baseline and links no missing image |
 | `fit.test.ts` | Terminal size and page padding for every extra-keys position/layout, handheld and fullscreen combination |
 | `focus.test.ts` | "Is the user looking at this terminal" check used to skip bell toasts |
 | `font.test.ts` | Font family quoting (#9) |
@@ -98,8 +98,10 @@ bundle `dist/index.js` is built as before and never includes it.
   terminal uses the Decky-events transport. A terminal replays a fixed screen
   (colored prompt, Korean and emoji, a box-drawing meter) and echoes input.
   Unknown RPC names throw, so a renamed call fails the tests.
-- `window.__harness` exposes `calls`, `toasts` and `navigations` to the tests,
-  and `emit` to push Decky events (e.g. terminal output) into the page.
+- `window.__harness` exposes `calls`, `toasts` and `navigations` (the
+  `Router` calls) to the tests, `emit` to push Decky events (terminal output,
+  `terminal_exit#<id>`) into the page, and `backend` to change the fake
+  terminals or config mid-test (e.g. remove the open terminal).
 
 To look at a page by hand:
 
@@ -119,9 +121,9 @@ error.
 
 | File | Covers |
 |---|---|
-| `settings.spec.ts` | The 7 section titles and subtitles in order; every row of `settings_rows.ts` in order with its description, control and "From <name>'s fork" line; a toggle writes `append_config`; the reset modal opens and calls `reset_config`; the Extra Keys page |
-| `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one closes the side menu and navigates |
-| `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen; nano/tab keys shown and hidden; shell exited (input dropped); terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
+| `settings.spec.ts` | The 7 section titles and subtitles in order; every row of `settings_rows.ts` in order with its description, control and "From <name>'s fork" line; a toggle, the three kinds of dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
+| `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one closes the side menu and navigates; Add Terminal calls `create_terminal`, lists it and opens it (stays in the panel with `open_terminal_on_create` off); removing a terminal drops it from the list; the cog opens settings |
+| `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
 Layout checks on each terminal scenario: the terminal box is inside the
 viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row
@@ -132,9 +134,22 @@ container; side
 columns don't overlap the terminal. Soft keys send `^C` -> `\x03`,
 `F1` -> `\x1bOP`, and soft Ctrl then Left -> `\x1b[1;5D` through the mock.
 
+**Adding a scenario.** Open the page with `page.goto(harnessUrl(<page>, {
+config, terminal, fullscreen }))` from `tests/ui/fixtures.ts`, act like a user
+(`getByRole` buttons, `fill` inputs, `page.keyboard`), then assert on what the
+user sees and on what reached the backend or router: `calls(page)`,
+`savedConfig(page)` (`append_config` patches), `sentInput(page)`
+(`send_terminal_input` data), `navigations(page)`. On the terminal page use
+`openTerminal()` so the test starts after the first fit. Poll (`expect.poll`)
+for anything debounced or async. If a flow needs something the mocks don't do,
+extend `ui-harness/mocks/` minimally and keep it deterministic; don't change
+`src/` to suit the harness. A new screenshot goes in
+`docs/SCREENSHOTS.md` (checked by `docs.test.ts`).
+
 **Baselines** live in `tests/ui/__screenshots__/<spec file>/`. After an
 intended UI change run `pnpm test:ui:update`, look at the changed PNGs, and
-commit them with the change. Comparisons allow 1% of pixels to differ
+commit them with the change. [SCREENSHOTS.md](./SCREENSHOTS.md) shows them
+all with a caption. Comparisons allow 1% of pixels to differ
 (anti-aliasing between machines). Text uses fixed fonts so glyphs don't depend
 on what the machine prefers: the harness sets `font_family` to
 `DejaVu Sans Mono, WenQuanYi Zen Hei Mono, Noto Color Emoji` unless a scenario
@@ -148,14 +163,24 @@ If CI still differs (different FreeType/fontconfig), download its
 `playwright-report/` (open `index.html`: each test with its screenshot, and
 expected/actual/diff images on failure) and `test-results/` (the final
 screenshot of every test). Reviewers can see how a PR's pages look there
-without a Deck.
+without a Deck. The job summary lists the screenshots that differ from their
+baseline.
 
 **What the mocks can't tell you.** They approximate Steam's styles, not copy
 them: fonts, spacing, focus rings and controller navigation differ, the
 on-screen keyboard isn't there, `Dropdown` is a native select, modals aren't
 Steam's, and the I/O is the Decky-events path, not the private WebSocket. Use
 the screenshots to catch layout regressions and the on-device checklist below
-for how it really looks and feels.
+for how it really looks and feels. Only a device can check:
+
+- the on-screen keyboard: that the hidden text field really opens it, Paste
+  (#20), refocus after it closes, handheld mode keeping it off the prompt;
+- gamepad focus and buttons: d-pad between header, terminal and extra keys,
+  `use_dpad`, A/B with `gamepad_ab_keys`, holding B, QAM over the page;
+- the private WebSocket (`io_transport`), its fallback and reconnect after a
+  plugin reload, and whether anything lands in Steam's logs;
+- real Steam routing (`useParams`, the Router context), bell toasts, sleep and
+  resume, and a resolution change when docked.
 
 **Real Steam screenshots** (manual, on a device, not CI):
 `scripts/steam-screenshot.mjs` talks to Steam's CEF remote debugger (enable
@@ -234,6 +259,7 @@ tick them.
 - [ ] `exit` in a shell: page leaves fullscreen, shows "Shell exited (0)" next to the title, blocks input.
 - [ ] Open a terminal id that no longer exists: a dim "not found" message, no redirect loop.
 - [ ] Fullscreen: enter and exit with the button; the terminal refits (no cut-off or blank columns/rows), does not reconnect, and the "Exit fullscreen" button doesn't overlap the terminal (7em padding).
+- [ ] Dock to an external display (or change Steam's resolution) with a terminal open: it refits to the new size; `tput cols; tput lines` matches.
 - [ ] On-screen keyboard (OSK): the keyboard button and tapping the terminal open it; typing, Enter and Backspace work; the terminal gets focus back when it closes.
 - [ ] `refocus_after_osk` with `capture_input` on: closing the OSK gives input back to the terminal (keep typing on a physical keyboard); with `refocus_after_osk` off it doesn't, until you tap the terminal.
 - [ ] `handheld_mode`: the area under the terminal is reserved; the OSK doesn't cover the prompt.
@@ -322,7 +348,7 @@ With a USB or Bluetooth keyboard:
 - [ ] With the QAM or Steam menu open over the terminal, the d-pad, A and a physical keyboard move through the menu, not into the terminal.
 - [ ] `use_dpad` on: captured and released, one arrow per press.
 - [ ] A shell exit releases capture.
-- [ ] The fullscreen header with the status button looks right.
+- [ ] The header and fullscreen header with the status button look right; the status text stays on one line.
 - [ ] `gamepad_ab_keys` on: A sends Enter, short B sends Esc, holding B for 0.7 s releases and then B goes Back (holding B doesn't auto-repeat and restart the timer). Steam and QAM buttons always work. Known: A can't press on-screen buttons while captured; touch works.
 
 ### Persistent sessions (`persistent_sessions`, experimental)

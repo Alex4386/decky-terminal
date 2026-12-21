@@ -118,6 +118,7 @@ Not shown in Settings.
 ## Documentation
 * [CHANGELOG.md](./CHANGELOG.md): what changed in each release
 * [docs/TESTING.md](./docs/TESTING.md): automated tests and the on-device test checklist
+* [docs/SCREENSHOTS.md](./docs/SCREENSHOTS.md): screenshots of every page (side panel, settings, terminal layouts)
 * [docs/API.md](./docs/API.md): the experimental terminal API
 
 ## Build Instructions

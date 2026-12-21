@@ -27,6 +27,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
 - Settings page rebuilt from one list of rows, grouped into sections with a subtitle each (Shell, Appearance, Input, Extra Keys, Behavior, Privacy, Experimental), a note on options that came from a community fork, and "Reset to defaults".
 - Fork features that were hard-coded can now be turned off: clean environment (`clean_environment`), Tab/Shift+Tab soft keys (`extra_keys_tab`), refocus after the on-screen keyboard closes (`refocus_after_osk`). Nano ^O/^X soft keys are opt-in (`extra_keys_nano`).
+- The terminal refits and sends the new size when the window resizes (e.g. docking to an external display); the captured-input status button stays on one line.
 - Experimental: captured terminal input and A/B keys (`capture_input`, `gamepad_ab_keys`), persistent tmux sessions (`persistent_sessions`, needs tmux).
 
 ### Backend
@@ -52,6 +53,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 
 - `pnpm build-zip` (`scripts/build-zip.sh`) builds an installable zip without Docker or the Decky CLI.
 - Every CI run uploads an installable zip; tagged versions are released automatically, `-rc` versions as prereleases. See [docs/TESTING.md](./docs/TESTING.md).
+- Browser UI tests (Playwright, 1280x800): screenshots, layout checks and user flows for the side panel, settings and terminal pages; a [screenshot gallery](./docs/SCREENSHOTS.md) of every baseline. See [docs/TESTING.md](./docs/TESTING.md).
 - Dependencies updated to the current Decky plugin template: xterm.js 6, `@decky/api` 1.2, React 19 types, react-icons 5, TypeScript 5.9, rollup 4.71. Still works on stable Steam and Decky Loader 3.x: `@decky/ui` stays on 4.x on purpose, since 5.x needs the new Steam beta and Decky Loader 4. Unused `@xterm/addon-attach` and `rollup-plugin-import-css` were removed.
 
 ### Credits

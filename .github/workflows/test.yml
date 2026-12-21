@@ -71,6 +71,15 @@ jobs:
       # the fonts the baselines were made with: UI (Liberation Sans for Arial), terminal, Korean, emoji
       - run: sudo apt-get install -y fonts-dejavu-core fonts-liberation fonts-wqy-zenhei fonts-noto-color-emoji
       - run: pnpm test:ui
+      # screenshots that differ from their baseline; the images are in the ui-screenshots artifact
+      - name: Screenshot summary
+        if: always()
+        run: |
+          actual=$(find test-results -name '*-actual.png' 2>/dev/null | sort)
+          { echo '### UI screenshots'
+            if [ -n "$actual" ]; then echo 'Differ from the baseline (images in the `ui-screenshots` artifact):'; echo "$actual" | sed 's/^/- /'
+            else echo 'No screenshot differs from its baseline (gallery: docs/SCREENSHOTS.md).'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
