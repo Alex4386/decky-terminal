@@ -8,6 +8,6 @@ echo "Taking out defaults/main.py to /main.py"
 
 # printf "\n"
 
-echo $sudopass | sudo $CLI_LOCATION/decky plugin build $(pwd)
+echo $sudopass | sudo -E $CLI_LOCATION/decky plugin build $(pwd)
 
 # Custom build routine epilogue
