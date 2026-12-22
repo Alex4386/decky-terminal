@@ -28,8 +28,8 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
 - Stock `@decky/ui` components instead of custom markup: `PanelSectionRow`/`ButtonItem` in the side panel (the settings cog moved to the title bar, next to the loader's back button), `ToggleField`/`DropdownItem`/`TextField` with label and description and Steam's section headers on the settings pages.
 - Settings page rebuilt from one list of rows, grouped into sections (Shell, Appearance, Input, Extra Keys, Behavior, Advanced, Experimental), and "Reset to defaults".
-- Settings and terminal page text is plain: section titles only, one short sentence per setting, no fork credits, version notes or how-to hints in the UI (credits stay below).
-- Fork features that were hard-coded can now be turned off: clean environment (`clean_environment`), Tab/Shift+Tab soft keys (`extra_keys_tab`), refocus after the on-screen keyboard closes (`refocus_after_osk`). Nano ^O/^X soft keys are opt-in (`extra_keys_nano`).
+- Settings and terminal page text is plain: section titles only, one short sentence per setting.
+- New toggles: clean environment (`clean_environment`), Tab/Shift+Tab soft keys (`extra_keys_tab`), refocus after the on-screen keyboard closes (`refocus_after_osk`). Nano ^O/^X soft keys are opt-in (`extra_keys_nano`).
 - The terminal refits and sends the new size when the window resizes (e.g. docking to an external display); the captured-input status button stays on one line.
 - Experimental: captured terminal input and A/B keys (`capture_input`, `gamepad_ab_keys`), persistent tmux sessions (`persistent_sessions`, needs tmux).
 
@@ -58,13 +58,3 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Every CI run uploads an installable zip; tagged versions are released automatically, `-rc` versions as prereleases. See [docs/TESTING.md](./docs/TESTING.md).
 - Browser UI tests (Playwright, 1280x800), once per `@decky/ui` flavour (4.x for Loader 3, 5.x for Loader 4): screenshots, layout checks and user flows for the side panel, settings and terminal pages; a [screenshot gallery](./docs/SCREENSHOTS.md) of every baseline. See [docs/TESTING.md](./docs/TESTING.md).
 - Dependencies updated to the current Decky plugin template: xterm.js 6, `@decky/api` 1.2, React 19 types, react-icons 5, TypeScript 5.9, rollup 4.71. Types come from `@decky/ui` 5.x (what Decky Loader 4 injects); the plugin only uses exports that 4.x (Decky Loader 3) has too, and the UI tests run against both. Unused `@xterm/addon-attach` and `rollup-plugin-import-css` were removed.
-
-### Credits
-
-Ideas and code were ported from community forks:
-
-- **mweitl**: event-driven pty backend, clean login environment, private WebSocket I/O, tmux persistent sessions, physical key capture, Tab/Shift+Tab keys, mouse wheel handling, bell, build-zip script.
-- **vrgimael**: captured terminal input, A/B gamepad keys, key-to-sequence mapping, Steam router lookup, refocus after the on-screen keyboard.
-- **Efreak**: ^O/^X soft keys for nano.
-- **honjow**: tag-driven GitHub release workflow.
-- **Efreak**: nano-friendly control keys (^O/^X), now possible with custom keys and the one-shot Ctrl.

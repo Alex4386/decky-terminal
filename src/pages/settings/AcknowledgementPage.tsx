@@ -7,16 +7,17 @@ import {
   const AcknowledgementPage: FC = () => {
     return (
         <Focusable style={{marginTop: '1rem'}}>
-            <div>DeckyTerminal was made possible by following Opensource projects:</div>
+            <style>{` p { margin: 0; } `}</style>
+            <p>DeckyTerminal was made possible by following Opensource projects:</p>
             <ul>
                 <li><b>Websockets</b>: a Python Websocket Server (BSD-3 Clause License)</li>
                 <li><b>Xterm.js</b>: a xterm compliant web terminal (MIT License)</li>
             </ul>
-            <div>&nbsp;</div>
-            <div>The source code of this plugin is available at:</div>
-            <div>https://github.com/Alex4386/decky-terminal</div>
-            <div>&nbsp;</div>
-            <div>DeckyTerminal is possible thanks to following contributors:</div>
+            <p>&nbsp;</p>
+            <p>The source code of this plugin is available at:</p>
+            <p>https://github.com/Alex4386/decky-terminal</p>
+            <p>&nbsp;</p>
+            <p>DeckyTerminal is possible thanks to following contributors:</p>
             <ul>
                 <li><b>Alex4386</b>: Maintainer</li>
                 <li><b>Gadgetoid</b>: Refactored Python backend</li>
