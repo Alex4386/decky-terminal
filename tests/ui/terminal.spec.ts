@@ -41,12 +41,16 @@ const inside = (r: { left: number; top: number; right: number; bottom: number },
 // Game Mode's button-hint footer covers the bottom of the page, so nothing may sit under it
 const FOOTER_HEIGHT = 40;
 const VIEW = { left: 0, top: 0, right: VIEWPORT.width, bottom: VIEWPORT.height - FOOTER_HEIGHT };
+// Handheld mode: Steam's on-screen keyboard covers this much of the bottom (fit.ts OSK_HEIGHT_PX)
+const OSK_HEIGHT = 47 * 5 + 3;
+const ABOVE_OSK = { ...VIEW, bottom: VIEWPORT.height - OSK_HEIGHT };
 
 // blank rows below the last xterm row that terminalSize() leaves on purpose
-const checkLayout = async (page: Page, { keys = 0, blankRows = 0, minRows = 10, minCols = 60 } = {}) => {
+const checkLayout = async (page: Page, { keys = 0, blankRows = 0, minRows = 10, minCols = 60, osk = false } = {}) => {
   const m = await measure(page);
   const [, , rows, cols] = (await calls(page)).filter(([r]) => r === 'change_terminal_window_size').pop()!;
-  expect(inside(m.box, VIEW), 'terminal inside the viewport, above the footer').toBe(true);
+  const area = osk ? ABOVE_OSK : VIEW;
+  expect(inside(m.box, area), osk ? 'terminal above the on-screen keyboard' : 'terminal inside the viewport, above the footer').toBe(true);
   // half a cell of slack for fractional glyph widths; a lost column is a whole cell
   expect(m.screen.right, 'xterm not clipped on the right').toBeLessThanOrEqual(m.box.right + m.screen.width / cols / 2);
   expect(m.box.bottom - m.screen.bottom, 'blank strip under the last row').toBeLessThan((blankRows + 1) * m.cellHeight);
@@ -57,8 +61,8 @@ const checkLayout = async (page: Page, { keys = 0, blankRows = 0, minRows = 10, 
   expect(m.keys.length, 'extra keys shown').toBe(keys);
   for (const key of m.keys) {
     // either on screen, or inside a scroll container that is on screen
-    const ok = inside(key.rect, VIEW) || (key.scroller !== null && inside(key.scroller, VIEW));
-    expect(ok, `extra key "${key.label}" reachable`).toBe(true);
+    const ok = inside(key.rect, area) || (key.scroller !== null && inside(key.scroller, area));
+    expect(ok, `extra key "${key.label}" reachable${osk ? ' above the on-screen keyboard' : ''}`).toBe(true);
   }
   return m;
 };
@@ -131,11 +135,24 @@ test('extra keys: bottom grid', async ({ page }) => {
 
 test('extra keys: grid + handheld mode', async ({ page }) => {
   await openTerminal(page, { extra_keys: true, extra_keys_layout: 'grid', handheld_mode: true });
-  // terminalSize() drops 3 rows for bottom keys in handheld mode
-  await checkLayout(page, { keys: ALL_KEYS, blankRows: 3 });
+  await checkLayout(page, { keys: ALL_KEYS, osk: true });
   await expect(page.getByText('Reserved for Virtual Keyboard')).toBeVisible();
   await expect(page).toHaveScreenshot('terminal-keys-grid-handheld.png');
 });
+
+for (const [name, config, extra] of [
+  ['row', {}, {}],
+  ['row, fullscreen', {}, { fullscreen: '1' }],
+  ['grid, fullscreen', { extra_keys_layout: 'grid' }, { fullscreen: '1' }],
+  ['left column', { extra_keys_position: 'left' }, {}],
+  ['right grid', { extra_keys_position: 'right', extra_keys_layout: 'grid' }, {}],
+] as const) {
+  test(`handheld mode keeps terminal and keys above the on-screen keyboard: ${name}`, async ({ page }) => {
+    await openTerminal(page, { extra_keys: true, handheld_mode: true, ...config }, extra);
+    // terminalSize() drops a row in fullscreen
+    await checkLayout(page, { keys: ALL_KEYS, osk: true, minRows: 8, blankRows: 'fullscreen' in extra ? 1 : 0 });
+  });
+}
 
 test('fullscreen hides the header and extra keys', async ({ page }) => {
   await openTerminal(page, { extra_keys: true }, { fullscreen: '1' });

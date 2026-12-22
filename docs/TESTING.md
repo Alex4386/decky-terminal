@@ -142,10 +142,12 @@ error.
 
 Layout checks on each terminal scenario: the terminal box is inside the
 viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row
-is under one row (plus the rows `terminalSize()` drops on purpose: one in
-fullscreen, three for bottom keys in handheld mode); rows >= 10 and cols >= 60;
+is under one row (plus the row `terminalSize()` drops on purpose in
+fullscreen); rows >= 10 and cols >= 60;
 every extra key is on screen (above the footer) or inside such a scroll
-container; side
+container. In handheld mode the terminal and every extra key must also sit above
+the on-screen keyboard area (`OSK_HEIGHT_PX` from the bottom of the screen), for
+row, grid, fullscreen and side columns; side
 columns don't overlap the terminal. Soft keys send `^C` -> `\x03`,
 `F1` -> `\x1bOP`, and soft Ctrl then Left -> `\x1b[1;5D` through the mock.
 
@@ -314,10 +316,10 @@ tick them.
 - [ ] Arrows work in the shell and in vim/less/htop (application cursor mode).
 - [ ] Ctrl+Left sends `\e[1;5D`, Alt+F5 `\e[15;3~` (check with `cat -v`); Esc, Tab, Shift+Tab (`\e[Z`), ^C/^D/^R/^Z and custom keys take the one-shot Ctrl/Alt and release it.
 - [ ] Inside vim/neovim/tmux (focus reporting on): tapping soft Ctrl/Alt then a key still applies the modifier.
-- [ ] Handheld mode + extra keys: 3 rows are taken off only when both are on; check the bottom keys aren't covered by the OSK.
+- [ ] Handheld mode + bottom extra keys: open the OSK; the keys sit right above it and neither the keys nor the prompt are covered. If they are, measure the real OSK height and fix `OSK_HEIGHT_PX` in `src/common/fit.ts`.
 - [ ] `left` / `right`: a scrollable column beside the terminal, same height; the terminal is narrower with no cut-off or blank columns next to the keys; the d-pad scrolls the column and controller focus moves between terminal and column, also with `use_dpad` on.
 - [ ] `grid` below the terminal: keys wrap with inverted-T arrows; with Fn closed it fits without scrolling (if it scrolls, raise `extraKeysHeightEm('grid')` in `src/common/fit.ts`); with Fn open it scrolls.
-- [ ] `grid` in handheld mode, with and without fullscreen: stays inside the reserved area, the OSK doesn't cover it.
+- [ ] `grid` in handheld mode, with and without fullscreen: sits above the reserved area, the OSK doesn't cover it.
 - [ ] `grid` beside the terminal: 2-wide column, arrows as a 2x2 block, long custom key labels don't break it.
 
 ### Physical keyboard and keys (`capture_physical_keys`, `shift_enter_sends_meta_enter`, `use_dpad`)

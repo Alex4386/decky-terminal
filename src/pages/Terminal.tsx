@@ -122,12 +122,12 @@ const Terminal: FC = () => {
     }, 100);
   };
 
-  const fitToScreen = (isFullScreen: boolean, currentConfig: Config) => {
+  const fitToScreen = (isFullScreen: boolean) => {
     const xterm = xtermRef.current;
     const res = fitAddonRef.current?.proposeDimensions();
     if (!xterm || !res?.rows || !res.cols) return;
 
-    const size = terminalSize(res, xterm.options.fontSize ?? 12, isFullScreen, currentConfig);
+    const size = terminalSize(res, xterm.options.fontSize ?? 12, isFullScreen);
     xterm.resize(size.cols, size.rows);
   };
 
@@ -223,7 +223,7 @@ const Terminal: FC = () => {
         xterm.unicode.activeVersion = '11';
       }
 
-      fitToScreen(false, localConfig);
+      fitToScreen(false);
 
       // listen before get_terminal so an exit in between is not missed
       listen<[number]>(`terminal_exit#${id}`, (code) => markShellExited(code));
@@ -496,7 +496,7 @@ const Terminal: FC = () => {
     if (!loaded || !config) return;
     const refit = () => {
       try {
-        fitToScreen(fullScreen, config);
+        fitToScreen(fullScreen);
       } catch (e) {
         console.error(e);
       }
