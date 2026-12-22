@@ -3,7 +3,6 @@ import { CSSProperties, FC, useState } from "react";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft } from "react-icons/fa";
 import { IconDialogButton } from "./components";
 import { Config } from "./config";
-import { extraKeysHeightEm } from "./fit";
 import { FUNCTION_KEYS, Modifiers, SHIFT_TAB, decodeKeySequence, parseCustomKeys } from "./keys";
 
 type Arrow = 'A' | 'B' | 'C' | 'D';
@@ -21,25 +20,16 @@ interface Props {
 const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleModifier, height }) => {
   const [openFunctionRow, setOpenFunctionRow] = useState(false);
   const side = config.extra_keys_position !== 'bottom';
-  const grid = config.extra_keys_layout === 'grid';
   const customKeys = parseCustomKeys(config.custom_keys);
 
   const container: CSSProperties = side
     ? { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '.5rem', height, boxSizing: 'border-box', overflowY: 'scroll', flexShrink: 0 }
-    : grid
-      ? { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '.5rem 1rem', padding: '.5rem', maxHeight: extraKeysHeightEm('grid') + 'em', boxSizing: 'border-box', overflowY: 'auto' }
-      : { overflowX: 'scroll', display: 'flex', gap: '1rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' };
+    : { overflowX: 'scroll', display: 'flex', gap: '1rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' };
   const group: CSSProperties = !side
     ? { display: 'flex', justifyContent: 'center', gap: '.5rem' }
-    : grid
-      ? { display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: '.5rem' }
-      : { display: 'flex', flexDirection: 'column', gap: '.5rem' };
+    : { display: 'flex', flexDirection: 'column', gap: '.5rem' };
 
   const arrowButtons: [Arrow, JSX.Element][] = [['D', <FaArrowLeft />], ['A', <FaArrowUp />], ['B', <FaArrowDown />], ['C', <FaArrowRight />]];
-  // grid: inverted T below the terminal, Up/Down over Left/Right in the 2-wide side column
-  const arrowCell: Record<Arrow, CSSProperties | undefined> = !grid ? { A: undefined, B: undefined, C: undefined, D: undefined } : side
-    ? { A: { gridRow: 1, gridColumn: 1 }, B: { gridRow: 1, gridColumn: 2 }, D: { gridRow: 2, gridColumn: 1 }, C: { gridRow: 2, gridColumn: 2 } }
-    : { A: { gridRow: 1, gridColumn: 2 }, D: { gridRow: 2, gridColumn: 1 }, B: { gridRow: 2, gridColumn: 2 }, C: { gridRow: 2, gridColumn: 3 } };
 
   return (
     <Focusable data-testid="extra-keys" style={container}>
@@ -52,7 +42,7 @@ const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleMod
       <div style={group}>
         {
           openFunctionRow &&
-            <div style={{ ...group, gap: '.25rem', gridColumn: '1 / -1' }}>
+            <div style={{ ...group, gap: '.25rem' }}>
               {FUNCTION_KEYS.map((seq, idx) =>
                 <IconDialogButton key={idx} onClick={() => sendKey(seq)}>F{idx + 1}</IconDialogButton>
               )}
@@ -66,9 +56,9 @@ const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleMod
         }
       </div>
 
-      <div style={grid ? { display: 'grid', gap: '.5rem' } : group}>
+      <div style={group}>
         {arrowButtons.map(([direction, icon]) =>
-          <IconDialogButton key={direction} style={arrowCell[direction]} onClick={() => sendArrow(direction)}>{icon}</IconDialogButton>
+          <IconDialogButton key={direction} onClick={() => sendArrow(direction)}>{icon}</IconDialogButton>
         )}
       </div>
 

@@ -3,8 +3,6 @@ import type { CustomKey } from './keys';
 
 export const EXTRA_KEYS_POSITIONS = ['bottom', 'left', 'right'] as const;
 export type ExtraKeysPosition = typeof EXTRA_KEYS_POSITIONS[number];
-export const EXTRA_KEYS_LAYOUTS = ['row', 'grid'] as const;
-export type ExtraKeysLayout = typeof EXTRA_KEYS_LAYOUTS[number];
 
 // Mirrors config.json, read by the backend with config.get(key, default).
 export interface Config {
@@ -21,7 +19,6 @@ export interface Config {
   handheld_mode: boolean;
   extra_keys: boolean;
   extra_keys_position: ExtraKeysPosition;
-  extra_keys_layout: ExtraKeysLayout;
   extra_keys_tab: boolean;
   extra_keys_nano: boolean;
   custom_keys: CustomKey[];
@@ -53,7 +50,6 @@ export const DEFAULT_CONFIG: Config = {
   handheld_mode: false,
   extra_keys: false,
   extra_keys_position: 'bottom',
-  extra_keys_layout: 'row',
   extra_keys_tab: true,
   extra_keys_nano: false,
   custom_keys: [],
@@ -88,7 +84,6 @@ export const withDefaults = (raw: unknown): Config => {
     if (typeof src[key] === typeof config[key]) config[key] = src[key];
   }
   if (!EXTRA_KEYS_POSITIONS.includes(config.extra_keys_position as ExtraKeysPosition)) config.extra_keys_position = DEFAULT_CONFIG.extra_keys_position;
-  if (!EXTRA_KEYS_LAYOUTS.includes(config.extra_keys_layout as ExtraKeysLayout)) config.extra_keys_layout = DEFAULT_CONFIG.extra_keys_layout;
   config.font_size = parsePositiveInt(src.font_size);
   config.scrollback = parsePositiveInt(src.scrollback) ?? DEFAULT_CONFIG.scrollback;
   // same check as parseCustomKeys() in keys.ts

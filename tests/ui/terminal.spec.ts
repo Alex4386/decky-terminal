@@ -115,28 +115,6 @@ for (const position of ['left', 'right'] as const) {
   });
 }
 
-test('extra keys: right grid column', async ({ page }) => {
-  await openTerminal(page, { extra_keys: true, extra_keys_position: 'right', extra_keys_layout: 'grid' });
-  const m = await checkLayout(page, { keys: ALL_KEYS });
-  for (const key of m.keys) expect(key.rect.left).toBeGreaterThanOrEqual(m.box.right - 0.5);
-  await expect(page).toHaveScreenshot('terminal-keys-right-grid.png');
-});
-
-test('extra keys: bottom grid', async ({ page }) => {
-  await openTerminal(page, { extra_keys: true, extra_keys_layout: 'grid' });
-  const m = await checkLayout(page, { keys: ALL_KEYS });
-  for (const key of m.keys) expect(key.rect.top).toBeGreaterThanOrEqual(m.box.bottom);
-  await expect(page).toHaveScreenshot('terminal-keys-grid.png');
-});
-
-test('extra keys: grid + handheld mode', async ({ page }) => {
-  await openTerminal(page, { extra_keys: true, extra_keys_layout: 'grid', handheld_mode: true });
-  // terminalSize() drops 3 rows for bottom keys in handheld mode
-  await checkLayout(page, { keys: ALL_KEYS, blankRows: 3 });
-  await expect(page.getByText('Reserved for Virtual Keyboard')).toBeVisible();
-  await expect(page).toHaveScreenshot('terminal-keys-grid-handheld.png');
-});
-
 test('fullscreen hides the header and extra keys', async ({ page }) => {
   await openTerminal(page, { extra_keys: true }, { fullscreen: '1' });
   await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();

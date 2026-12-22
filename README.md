@@ -29,7 +29,7 @@ Here are some use cases that you can do with Decky Terminal:
 * Multiple terminals, managed from the side panel; new terminals open right away
 * Login shell with a clean environment built from your user account, like a desktop terminal
 * Fullscreen mode, handheld mode (space reserved for the on-screen keyboard)
-* Extra keys: Esc, Tab, arrows, F-keys, one-shot Ctrl/Alt (#11), custom keys, below or beside the terminal, as a row or a grid (#12, #13)
+* Extra keys: Esc, Tab, arrows, F-keys, one-shot Ctrl/Alt (#11), custom keys, below or beside the terminal (#13)
 * Physical keyboard support: arrows, Esc and F-keys reach the terminal, Ctrl+V pastes (#20)
 * Mouse wheel and mouse reports for apps like htop, vim and tmux
 * Bell notifications for terminals you aren't looking at
@@ -80,7 +80,6 @@ On-screen soft keys.
 | `handheld_mode` | boolean | `false` | no | Enabling this will pre-allocate the area used by virtual keyboard |
 | `extra_keys` | boolean | `false` | no | Add a row for arrow keys, Ctrl+C,D,Z, modifiers and custom keys |
 | `extra_keys_position` | `bottom` \| `left` \| `right` | `bottom` | no | Change where the extra keys are shown |
-| `extra_keys_layout` | `row` \| `grid` | `row` | no | Change how the extra keys are arranged |
 | `extra_keys_tab` | boolean | `true` | no | Show Tab and Shift+Tab in the extra keys |
 | `extra_keys_nano` | boolean | `false` | no | Show ^O and ^X in the extra keys |
 | `custom_keys` | list | `[]` | no | Your own extra keys (`label`, `send`), edited on the Extra Keys page |

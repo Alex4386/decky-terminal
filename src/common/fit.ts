@@ -1,14 +1,11 @@
 // type-only: node --test can't resolve the extensionless runtime import
-import type { Config, ExtraKeysLayout } from './config';
+import type { Config } from './config';
 
-type LayoutConfig = Pick<Config, 'extra_keys' | 'handheld_mode' | 'extra_keys_position' | 'extra_keys_layout'>;
+type LayoutConfig = Pick<Config, 'extra_keys' | 'handheld_mode' | 'extra_keys_position'>;
 
 // Fullscreen hides the extra keys unless handheld mode keeps room for them.
 export const extraKeysShown = (config: LayoutConfig, fullScreen: boolean): boolean =>
   config.extra_keys && (!fullScreen || config.handheld_mode);
-
-// Height of the bottom extra keys: one row, or two for the grid's inverted-T arrows.
-export const extraKeysHeightEm = (layout: ExtraKeysLayout): number => layout === 'grid' ? 6 : 3;
 
 // Page height kept free below the top of the terminal, as a CSS length.
 export const pagePadding = (config: LayoutConfig, fullScreen: boolean): string => {
@@ -19,7 +16,7 @@ export const pagePadding = (config: LayoutConfig, fullScreen: boolean): string =
     return `calc(${amount - 2.5}em + ${47 * 5 + 3}px)`;
   }
   const bottomKeys = extraKeysShown(config, fullScreen) && config.extra_keys_position === 'bottom';
-  return `${amount + (bottomKeys ? extraKeysHeightEm(config.extra_keys_layout) : 0)}em`;
+  return `${amount + (bottomKeys ? 3 : 0)}em`;
 };
 
 // Turn FitAddon's proposed size into the size we resize xterm to.

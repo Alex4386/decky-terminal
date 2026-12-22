@@ -18,7 +18,7 @@ export type Row = { label: string; description: string; group: SettingsGroup } &
     | { kind: 'shell'; key: 'default_shell' }
     | { kind: 'text'; key: 'font_family' }
     | { kind: 'number'; key: 'font_size' | 'scrollback' }
-    | { kind: 'select'; key: 'extra_keys_position' | 'extra_keys_layout'; options: { label: string; data: string }[] }
+    | { kind: 'select'; key: 'extra_keys_position'; options: { label: string; data: string }[] }
 );
 
 export const ROWS: Row[] = [
@@ -45,10 +45,6 @@ export const ROWS: Row[] = [
         { label: 'Bottom', data: 'bottom' },
         { label: 'Left', data: 'left' },
         { label: 'Right', data: 'right' },
-    ] },
-    { group: 'extra_keys', kind: 'select', key: 'extra_keys_layout', label: 'Extra Keys Layout', description: 'Change how the extra keys are arranged', options: [
-        { label: 'Single row', data: 'row' },
-        { label: 'Grid', data: 'grid' },
     ] },
     { group: 'extra_keys', kind: 'toggle', key: 'extra_keys_tab', label: 'Tab Keys', description: 'Show Tab and Shift+Tab in the extra keys' },
     { group: 'extra_keys', kind: 'toggle', key: 'extra_keys_nano', label: 'Nano Keys', description: 'Show ^O and ^X in the extra keys' },
