@@ -31,7 +31,7 @@ test('settings page: sections in order, every row', async ({ page }) => {
   for (const row of ROWS) {
     const item = settingRow(page, row.label);
     await expect(item.locator('.gamepaddialog_FieldDescription')).toHaveText(row.description);
-    const control = { toggle: '[role=switch]', shell: '.DialogDropDown', select: '.DialogDropDown', text: 'input', number: 'input' }[row.kind];
+    const control = { toggle: '[role=switch]', shell: '.DialogDropDown', text: 'input', number: 'input' }[row.kind];
     await expect(item.locator(control)).toHaveCount(1);
   }
 
@@ -61,15 +61,12 @@ test('settings page: reset modal', async ({ page }) => {
   await expect.poll(async () => (await calls(page)).map(([r]) => r)).toContain('reset_config');
 });
 
-test('settings page: dropdowns write the chosen option', async ({ page }) => {
+test('settings page: the shell dropdown writes the chosen option', async ({ page }) => {
   await page.goto(harnessUrl('settings'));
   await choose(page, 'Default Shell', '/usr/bin/zsh');
-  await choose(page, 'Extra Keys Position', 'Right');
-  // dropdowns save at once, one call each
-  expect(await savedConfig(page)).toEqual([
-    { default_shell: '/usr/bin/zsh' }, { extra_keys_position: 'right' },
-  ]);
-  await expect(settingRow(page, 'Extra Keys Position').locator('.DialogDropDown')).toHaveText('Right');
+  // dropdowns save at once
+  expect(await savedConfig(page)).toEqual([{ default_shell: '/usr/bin/zsh' }]);
+  await expect(settingRow(page, 'Default Shell').locator('.DialogDropDown')).toHaveText('/usr/bin/zsh');
 });
 
 test('settings page: number fields drop invalid input and save debounced', async ({ page }) => {

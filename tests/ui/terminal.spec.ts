@@ -102,19 +102,6 @@ test('extra keys send the right sequences', async ({ page }) => {
   await expect.poll(() => sentInput(page)).toEqual(['\x03', '\x1bOP', '\x1b[1;5D']);
 });
 
-for (const position of ['left', 'right'] as const) {
-  test(`extra keys: ${position} column`, async ({ page }) => {
-    await openTerminal(page, { extra_keys: true, extra_keys_position: position });
-    const m = await checkLayout(page, { keys: ALL_KEYS });
-    for (const key of m.keys) {
-      // the column sits beside the terminal, not over it
-      if (position === 'left') expect(key.rect.right).toBeLessThanOrEqual(m.box.left + 0.5);
-      else expect(key.rect.left).toBeGreaterThanOrEqual(m.box.right - 0.5);
-    }
-    await expect(page).toHaveScreenshot(`terminal-keys-${position}.png`);
-  });
-}
-
 test('fullscreen hides the header and extra keys', async ({ page }) => {
   await openTerminal(page, { extra_keys: true }, { fullscreen: '1' });
   await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();

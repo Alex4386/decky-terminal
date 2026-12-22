@@ -13,21 +13,14 @@ interface Props {
   sendKey: (data: string) => void;
   sendArrow: (direction: Arrow) => void;
   toggleModifier: (key: keyof Modifiers) => void;
-  // terminal height, for the side column
-  height: string;
 }
 
-const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleModifier, height }) => {
+const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleModifier }) => {
   const [openFunctionRow, setOpenFunctionRow] = useState(false);
-  const side = config.extra_keys_position !== 'bottom';
   const customKeys = parseCustomKeys(config.custom_keys);
 
-  const container: CSSProperties = side
-    ? { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '.5rem', height, boxSizing: 'border-box', overflowY: 'scroll', flexShrink: 0 }
-    : { overflowX: 'scroll', display: 'flex', gap: '1rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' };
-  const group: CSSProperties = !side
-    ? { display: 'flex', justifyContent: 'center', gap: '.5rem' }
-    : { display: 'flex', flexDirection: 'column', gap: '.5rem' };
+  const container: CSSProperties = { overflowX: 'scroll', display: 'flex', gap: '1rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' };
+  const group: CSSProperties = { display: 'flex', justifyContent: 'center', gap: '.5rem' };
 
   const arrowButtons: [Arrow, JSX.Element][] = [['D', <FaArrowLeft />], ['A', <FaArrowUp />], ['B', <FaArrowDown />], ['C', <FaArrowRight />]];
 

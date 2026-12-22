@@ -55,13 +55,7 @@ test('withDefaults falls back to the default scrollback for invalid values', () 
 test('withDefaults ignores keys it does not know', () => {
   assert.equal('io_transport' in withDefaults({ io_transport: 'websocket' }), false);
   assert.equal('extra_keys_layout' in withDefaults({ extra_keys_layout: 'grid' }), false);
-});
-
-test('withDefaults validates the extra keys position', () => {
-  assert.equal(withDefaults({ extra_keys_position: 'left' }).extra_keys_position, 'left');
-  for (const v of ['Left', 'top', '', 1, null]) {
-    assert.equal(withDefaults({ extra_keys_position: v }).extra_keys_position, 'bottom');
-  }
+  assert.equal('extra_keys_position' in withDefaults({ extra_keys_position: 'left' }), false);
 });
 
 test('backend config.get defaults match DEFAULT_CONFIG', async () => {

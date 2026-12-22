@@ -587,14 +587,6 @@ const Terminal: FC = () => {
 
   const layoutConfig = config ?? DEFAULT_CONFIG;
   const terminalHeight = 'calc(100vh - ' + pagePadding(layoutConfig, fullScreen) + ')';
-  const side = extraKeysShown(layoutConfig, fullScreen) ? layoutConfig.extra_keys_position : null;
-  const extraKeys = config && <ExtraKeys
-    config={config}
-    modifiers={modifiers}
-    sendKey={sendKey}
-    sendArrow={sendArrow}
-    toggleModifier={toggleModifier}
-    height={terminalHeight} />;
 
   const captureButton = config?.capture_input && shellExit === null &&
     <DialogButton style={{ minWidth: '1rem', width: 'auto', minHeight: '28px', padding: '2px 8px', fontSize: '12px', whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => setCapture(!capturedRef.current)}>
@@ -634,14 +626,15 @@ const Terminal: FC = () => {
           <DialogButton style={{ visibility: 'hidden', zIndex: -10, position: 'absolute' }} onClick={setFocusToTerminal}></DialogButton> :
             <ModifiedTextField ref={fakeInputRef} disabled={config?.disable_virtual_keyboard ?? false} style={{ display: 'none' }} onClick={setFocusToTerminal} />
         }
-        <div style={{ display: 'flex' }}>
-          {side === 'left' && extraKeys}
-          <Focusable onClick={openKeyboard} style={{boxSizing: 'content-box', overflow: 'hidden', flexGrow: 1, minWidth: 0}}>
-            <div ref={xtermDiv} style={{ width: '100%', maxWidth: '100vw', margin: 0, background: '#000', padding: 0, height: terminalHeight }}></div>
-          </Focusable>
-          {side === 'right' && extraKeys}
-        </div>
-        {side === 'bottom' && extraKeys}
+        <Focusable onClick={openKeyboard} style={{boxSizing: 'content-box', overflow: 'hidden'}}>
+          <div ref={xtermDiv} style={{ width: '100%', maxWidth: '100vw', margin: 0, background: '#000', padding: 0, height: terminalHeight }}></div>
+        </Focusable>
+        {config && extraKeysShown(config, fullScreen) && <ExtraKeys
+          config={config}
+          modifiers={modifiers}
+          sendKey={sendKey}
+          sendArrow={sendArrow}
+          toggleModifier={toggleModifier} />}
 
         {
           config?.handheld_mode &&

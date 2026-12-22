@@ -38,12 +38,6 @@ Default terminal page: colored `ls`, Korean and emoji, a box-drawing TUI.
 ![Extra keys below](../tests/ui/__screenshots__/terminal.spec.ts/terminal-keys-bottom.png)
 Extra keys as a single row below the terminal.
 
-![Extra keys left](../tests/ui/__screenshots__/terminal.spec.ts/terminal-keys-left.png)
-Extra keys in a column left of the terminal.
-
-![Extra keys right](../tests/ui/__screenshots__/terminal.spec.ts/terminal-keys-right.png)
-Extra keys in a column right of the terminal.
-
 ![Nano and Tab keys](../tests/ui/__screenshots__/terminal.spec.ts/terminal-keys-nano-tab.png)
 Extra keys with Tab/Shift+Tab and the nano ^O/^X keys.
 

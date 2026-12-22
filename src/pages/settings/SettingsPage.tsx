@@ -83,14 +83,6 @@ const SettingsPage: FC = () => {
                         { label: 'Login shell', data: '' },
                         ...shells.map((n) => ({ label: n, data: n })),
                     ]} />;
-            case 'select':
-                return <DropdownItem
-                    key={row.key}
-                    label={row.label}
-                    description={row.description}
-                    selectedOption={config[row.key]}
-                    onChange={(e) => update({ [row.key]: e.data })}
-                    rgOptions={row.options} />;
             case 'text':
                 return <TextField
                     key={row.key}

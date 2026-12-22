@@ -18,7 +18,6 @@ export type Row = { label: string; description: string; group: SettingsGroup } &
     | { kind: 'shell'; key: 'default_shell' }
     | { kind: 'text'; key: 'font_family' }
     | { kind: 'number'; key: 'font_size' | 'scrollback' }
-    | { kind: 'select'; key: 'extra_keys_position'; options: { label: string; data: string }[] }
 );
 
 export const ROWS: Row[] = [
@@ -41,11 +40,6 @@ export const ROWS: Row[] = [
 
     { group: 'extra_keys', kind: 'toggle', key: 'handheld_mode', label: 'Handheld Mode', description: 'Enabling this will pre-allocate the area used by virtual keyboard' },
     { group: 'extra_keys', kind: 'toggle', key: 'extra_keys', label: 'Enable Extra keys', description: 'Add a row for arrow keys, Ctrl+C,D,Z, modifiers and custom keys' },
-    { group: 'extra_keys', kind: 'select', key: 'extra_keys_position', label: 'Extra Keys Position', description: 'Change where the extra keys are shown', options: [
-        { label: 'Bottom', data: 'bottom' },
-        { label: 'Left', data: 'left' },
-        { label: 'Right', data: 'right' },
-    ] },
     { group: 'extra_keys', kind: 'toggle', key: 'extra_keys_tab', label: 'Tab Keys', description: 'Show Tab and Shift+Tab in the extra keys' },
     { group: 'extra_keys', kind: 'toggle', key: 'extra_keys_nano', label: 'Nano Keys', description: 'Show ^O and ^X in the extra keys' },
 

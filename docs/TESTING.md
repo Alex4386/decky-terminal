@@ -36,7 +36,7 @@ stripping; tested modules must not import `@decky/*` or React):
 |---|---|
 | `config.test.ts` | `withDefaults`: junk input, wrong types, enum fallbacks, experimental keys default off |
 | `docs.test.ts` | README's configuration table has a row for every config key with the right default and experimental flag; this file lists every experimental key; `docs/SCREENSHOTS.md` shows every UI baseline and links no missing image |
-| `fit.test.ts` | Terminal size and page padding for every extra-keys position/layout, handheld and fullscreen combination |
+| `fit.test.ts` | Terminal size and page padding for every extra-keys, handheld and fullscreen combination |
 | `focus.test.ts` | "Is the user looking at this terminal" check used to skip bell toasts |
 | `font.test.ts` | Font family quoting (#9) |
 | `keys.test.ts` | Soft-key sequences, Ctrl/Alt modifiers (#11), cursor modes, Shift+Enter, focus reports, captured input and A/B mapping |
@@ -122,7 +122,7 @@ pnpm ui:build && pnpm ui:serve     # http://127.0.0.1:4173/
 | URL parameter | Values |
 |---|---|
 | `page` | `settings` (default), `extrakeys`, `acknowledgement`, `terminal`, `panel` |
-| `config` | URL-encoded JSON merged into `config.json`, e.g. `{"extra_keys":true,"extra_keys_position":"left"}` |
+| `config` | URL-encoded JSON merged into `config.json`, e.g. `{"extra_keys":true,"handheld_mode":true}` |
 | `terminal` | `running` (default), `exited`, `missing` |
 | `fullscreen` | `1` presses the fullscreen button once the terminal is connected |
 | `dfl` | `5` (default; Decky Loader 4) or `4` (Decky Loader 3): the `@decky/ui` flavour |
@@ -133,17 +133,16 @@ error.
 
 | File | Covers |
 |---|---|
-| `settings.spec.ts` | The 7 section headers in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description and control; a toggle, the three kinds of dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
+| `settings.spec.ts` | The 7 section headers in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description and control; a toggle, the shell dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
 | `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one navigates, then closes the side menu; Add Terminal calls `create_terminal`, lists it and opens it through `Navigation` (#27; stays in the panel with `open_terminal_on_create` off); with `Navigation` empty it falls back to `Router`; a failing `create_terminal` shows a toast; removing a terminal drops it from the list; the title-bar cog opens settings |
-| `terminal.spec.ts` | Default page; extra keys bottom row, left, right; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
+| `terminal.spec.ts` | Default page; extra keys bottom row; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
 Layout checks on each terminal scenario: the terminal box is inside the
 viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row
 is under one row (plus the rows `terminalSize()` drops on purpose: one in
 fullscreen, three for bottom keys in handheld mode); rows >= 10 and cols >= 60;
 every extra key is on screen (above the footer) or inside such a scroll
-container; side
-columns don't overlap the terminal. Soft keys send `^C` -> `\x03`,
+container. Soft keys send `^C` -> `\x03`,
 `F1` -> `\x1bOP`, and soft Ctrl then Left -> `\x1b[1;5D` through the mock.
 
 **Adding a scenario.** Open the page with `page.goto(harnessUrl(<page>, {
@@ -300,17 +299,16 @@ tick them.
 - [ ] `scrollback`: with 100, `seq 1000` keeps about 100 lines of history; clearing the field falls back to 5000.
 - [ ] `unicode11_widths`: emoji and wide symbols in a prompt or TUI don't misalign the cursor.
 
-### Extra keys (`extra_keys`, `extra_keys_position`, `extra_keys_tab`, `extra_keys_nano`, `custom_keys`)
+### Extra keys (`extra_keys`, `extra_keys_tab`, `extra_keys_nano`, `custom_keys`)
 
 - [ ] `extra_keys_tab` off: Tab and Shift+Tab are gone, Esc stays; on (default): both back.
 - [ ] `extra_keys_nano` on: ^O and ^X appear after ^Z; in nano they save and exit; soft Alt then ^X sends `\e^X` and releases (check with `cat -v`).
-- [ ] Default (`bottom`): the page looks the same as 0.5.x.
+- [ ] The row under the terminal looks the same as 0.5.x.
 - [ ] F1-F4 work in `mc`/`htop`/nano help; F5-F12 unchanged.
 - [ ] Arrows work in the shell and in vim/less/htop (application cursor mode).
 - [ ] Ctrl+Left sends `\e[1;5D`, Alt+F5 `\e[15;3~` (check with `cat -v`); Esc, Tab, Shift+Tab (`\e[Z`), ^C/^D/^R/^Z and custom keys take the one-shot Ctrl/Alt and release it.
 - [ ] Inside vim/neovim/tmux (focus reporting on): tapping soft Ctrl/Alt then a key still applies the modifier.
 - [ ] Handheld mode + extra keys: 3 rows are taken off only when both are on; check the bottom keys aren't covered by the OSK.
-- [ ] `left` / `right`: a scrollable column beside the terminal, same height; the terminal is narrower with no cut-off or blank columns next to the keys; the d-pad scrolls the column and controller focus moves between terminal and column, also with `use_dpad` on.
 
 ### Physical keyboard and keys (`capture_physical_keys`, `shift_enter_sends_meta_enter`, `use_dpad`)
 
