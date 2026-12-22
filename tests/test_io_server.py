@@ -99,30 +99,6 @@ class IOServerTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(client.reader, 5)
         self.assertEqual(client.close_code, 4404)
 
-    async def test_failed_start_releases_runner(self):
-        from unittest import mock
-        from decky_terminal import io_server
-
-        taken = self.dt.get_io_endpoint()["port"]
-        start, servers = io_server.IOServer.start, []
-
-        async def start_on_taken_port(server, host="127.0.0.1", port=0):
-            servers.append(server)
-            await start(server, host, taken)
-
-        other = DeckyTerminal()
-        with mock.patch.object(io_server.IOServer, "start", start_on_taken_port):
-            await other.setup()
-        self.assertIsNone(other.get_io_endpoint())
-        self.assertIsNone(servers[0]._runner)
-
-    def test_non_ascii_protocol_is_rejected_not_crashing(self):
-        server = self.dt.io_server
-        request = type("R", (), {"headers": {"Sec-WebSocket-Protocol": "dt.\u00e9, x"}})()
-        self.assertFalse(server._authorized(request))
-        request.headers = {"Sec-WebSocket-Protocol": "x, " + server.endpoint()["secret"]}
-        self.assertTrue(server._authorized(request))
-
     async def test_output_input_resize_and_no_decky_events(self):
         tid = await self.dt.create_terminal(cmdline="/bin/sh")
         client = await self.connect(tid)

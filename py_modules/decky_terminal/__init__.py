@@ -36,16 +36,10 @@ class DeckyTerminal:
             from .io_server import IOServer
 
             server = IOServer(self.get_terminal)
-        except Exception as e:
-            decky.logger.exception("[terminal][ERROR] I/O server unavailable: %s", e)
-            return
-        try:
             await server.start()
             self.io_server = server
         except Exception as e:
             decky.logger.exception("[terminal][ERROR] I/O server failed to start: %s", e)
-            # release a half-started runner (setup() succeeded, bind failed)
-            await server.stop()
 
     async def sync_api_server(self):
         """Start or stop the terminal API to match the external_api setting."""

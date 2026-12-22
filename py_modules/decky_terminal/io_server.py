@@ -66,9 +66,7 @@ class IOServer:
 
     def _authorized(self, request: web.Request) -> bool:
         offered = request.headers.get("Sec-WebSocket-Protocol", "")
-        expected = self._protocol.encode()
-        # bytes: compare_digest raises TypeError on non-ASCII str
-        return any(secrets.compare_digest(p.strip().encode("utf-8", "replace"), expected) for p in offered.split(","))
+        return any(secrets.compare_digest(p.strip(), self._protocol) for p in offered.split(","))
 
     async def _handle(self, request: web.Request):
         if not self._authorized(request):
