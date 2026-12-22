@@ -14,7 +14,7 @@ import { IDisposable, Terminal as XTermTerminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import XTermCSS from "../common/xterm_css";
-import { FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
+import { FaBars, FaCompress, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
 import ExtraKeys from "../common/extra_keys";
 import { KeyPressTracker, Modifiers, applyModifiers, arrowKey, capturesGamepadKey, isFocusReport, isShiftEnter, keyToSequence } from "../common/keys";
 import { parseTerminalIdFromPath, useRouterPath, useTerminalId } from "../common/route";
@@ -68,6 +68,7 @@ const Terminal: FC = () => {
   const keyboardVisibleRef = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [title, setTitle] = useState<string | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   const [shellExit, setShellExit] = useState<number | string | null>(null);
@@ -550,6 +551,11 @@ const Terminal: FC = () => {
     if (!shellEndedRef.current) setFullScreen(true);
   }
 
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setFocusToTerminal();
+  }
+
   const gamepadHandler = (evt: GamepadEvent) => {
     if (config?.use_dpad) {
       evt.preventDefault();
@@ -595,27 +601,37 @@ const Terminal: FC = () => {
         : 'Capture input'}
     </DialogButton>;
 
+  const keyboardButton = !config?.disable_virtual_keyboard ?
+    <DialogButton style={{ minWidth: '1rem' }} onClick={openKeyboard}><FaKeyboard /></DialogButton> :
+    <DialogButton style={{ minWidth: '1rem' }} onClick={setFocusToTerminal}><FaTerminal /></DialogButton>;
+
+  // top-left, where the on-screen keyboard never covers it
+  const toggleMenu = () => menuOpen ? closeMenu() : setMenuOpen(true);
+  const menuButton = fullScreen
+    ? <DialogButton data-testid="terminal-menu" style={{ minWidth: '1rem', width: 'auto', minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={toggleMenu}><FaBars /></DialogButton>
+    : <div style={{ fontSize: '1.5rem', flexShrink: 0 }}>
+        <DialogButton data-testid="terminal-menu" style={{ minWidth: '1rem' }} onClick={toggleMenu}><FaBars /></DialogButton>
+      </div>;
+
   const ModifiedTextField = TextField as any;
   return (
-    <Focusable noFocusRing={true} onGamepadDirection={gamepadHandler} style={{ margin: 0, padding: 0, paddingTop: "2.5rem", color: "white", width: '100vw' }}>
+    <Focusable noFocusRing={true} onGamepadDirection={gamepadHandler} onCancelButton={menuOpen ? closeMenu : undefined} style={{ margin: 0, padding: 0, paddingTop: "2.5rem", color: "white", width: '100vw' }}>
       <div style={{padding: fullScreen ? "0" : "0 1rem", }}>
         <XTermCSS />
         {
           (!fullScreen) ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem'}}>
-            <h1 style={{ margin: '1rem 0', whiteSpace: 'nowrap', overflowX: 'hidden', textOverflow: 'ellipsis' }}>
+            {menuButton}
+            <h1 style={{ margin: '1rem 0', whiteSpace: 'nowrap', overflowX: 'hidden', textOverflow: 'ellipsis', flexGrow: 1 }}>
               {title}
               {shellExit !== null && <span role="status" className={quickAccessControlsClasses.Label}> Shell exited ({shellExit})</span>}
             </h1>
             <Focusable style={{ fontSize: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
               {captureButton}
-              {
-                !config?.disable_virtual_keyboard ? 
-                  <DialogButton style={{ minWidth: '1rem' }} onClick={openKeyboard}><FaKeyboard /></DialogButton> :
-                  <DialogButton style={{ minWidth: '1rem' }} onClick={setFocusToTerminal}><FaTerminal /></DialogButton>
-              }
+              {keyboardButton}
               <DialogButton data-testid="terminal-fullscreen" style={{ minWidth: '1rem' }} onClick={startFullScreen}><FaExpand /></DialogButton>
             </Focusable>
           </div> : <Focusable style={{ display: 'flex', gap: '0.5rem' }}>
+            {menuButton}
             <DialogButton style={{ minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={() => setFullScreen(false)}>Exit fullscreen</DialogButton>
             {captureButton}
           </Focusable>
@@ -626,9 +642,24 @@ const Terminal: FC = () => {
           <DialogButton style={{ visibility: 'hidden', zIndex: -10, position: 'absolute' }} onClick={setFocusToTerminal}></DialogButton> :
             <ModifiedTextField ref={fakeInputRef} disabled={config?.disable_virtual_keyboard ?? false} style={{ display: 'none' }} onClick={setFocusToTerminal} />
         }
-        <Focusable onClick={openKeyboard} style={{boxSizing: 'content-box', overflow: 'hidden'}}>
-          <div ref={xtermDiv} style={{ width: '100%', maxWidth: '100vw', margin: 0, background: '#000', padding: 0, height: terminalHeight }}></div>
-        </Focusable>
+        {/* the menu lies over the terminal, so opening it never resizes the terminal */}
+        <div style={{ position: 'relative' }}>
+          <Focusable onClick={openKeyboard} style={{boxSizing: 'content-box', overflow: 'hidden'}}>
+            <div ref={xtermDiv} style={{ width: '100%', maxWidth: '100vw', margin: 0, background: '#000', padding: 0, height: terminalHeight }}></div>
+          </Focusable>
+          {config && menuOpen && <ExtraKeys
+            drawer
+            config={config}
+            modifiers={modifiers}
+            sendKey={sendKey}
+            sendArrow={sendArrow}
+            toggleModifier={toggleModifier}>
+            {keyboardButton}
+            {fullScreen
+              ? <DialogButton style={{ minWidth: '1rem' }} onClick={() => setFullScreen(false)}><FaCompress /></DialogButton>
+              : <DialogButton style={{ minWidth: '1rem' }} onClick={startFullScreen}><FaExpand /></DialogButton>}
+          </ExtraKeys>}
+        </div>
         {config && extraKeysShown(config, fullScreen) && <ExtraKeys
           config={config}
           modifiers={modifiers}

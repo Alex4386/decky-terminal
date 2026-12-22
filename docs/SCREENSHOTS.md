@@ -38,11 +38,14 @@ Default terminal page: colored `ls`, Korean and emoji, a box-drawing TUI.
 ![Extra keys below](../tests/ui/__screenshots__/terminal.spec.ts/terminal-keys-bottom.png)
 Extra keys as a single row below the terminal.
 
+![Menu](../tests/ui/__screenshots__/terminal.spec.ts/terminal-menu.png)
+The menu open over the left of the terminal: Ctrl, Alt, Esc, then the other soft keys.
+
 ![Nano and Tab keys](../tests/ui/__screenshots__/terminal.spec.ts/terminal-keys-nano-tab.png)
 Extra keys with Tab/Shift+Tab and the nano ^O/^X keys.
 
 ![Fullscreen](../tests/ui/__screenshots__/terminal.spec.ts/terminal-fullscreen.png)
-Fullscreen: no header or extra keys, only the "Exit fullscreen" button.
+Fullscreen: no header or extra keys, only the menu and "Exit fullscreen" buttons.
 
 ![Capture Terminal Input](../tests/ui/__screenshots__/terminal.spec.ts/terminal-capture-input.png)
 Experimental Capture Terminal Input: the status button in the header.

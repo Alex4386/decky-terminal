@@ -237,7 +237,7 @@ const terminalFocused = (page: Page) => page.evaluate(() => document.activeEleme
 test('keyboard button and tapping the terminal open the on-screen keyboard', async ({ page }) => {
   await openTerminal(page);
   await watchOskInput(page);
-  await page.locator('h1').locator('..').getByRole('button').first().click();
+  await page.locator('h1').locator('..').getByRole('button').nth(1).click(); // after the menu button
   await expect.poll(() => oskClicks(page)).toBe(1);
   // and the terminal gets focus back, so OSK keys reach it
   await expect.poll(() => terminalFocused(page)).toBe(true);
@@ -249,7 +249,7 @@ test('Disable Virtual Keyboard: the button only focuses the terminal', async ({ 
   await openTerminal(page, { disable_virtual_keyboard: true });
   await watchOskInput(page);
   await page.locator('.xterm-helper-textarea').blur();
-  await page.locator('h1').locator('..').getByRole('button').first().click();
+  await page.locator('h1').locator('..').getByRole('button').nth(1).click(); // after the menu button
   await expect.poll(() => terminalFocused(page)).toBe(true);
   await page.locator('.xterm-screen').click();
   expect(await oskClicks(page)).toBe(0);
@@ -295,4 +295,70 @@ test('Capture Terminal Input: status button and Ctrl+Shift+F10 toggle capture', 
   await expect(status).toHaveText('Capture input');
   await status.click();
   await expect(status).toHaveText('Input captured');
+});
+
+const box = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!;
+const resizeCount = async (page: Page) => (await calls(page)).filter(([r]) => r === 'change_terminal_window_size').length;
+const twoFrames = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+test('menu button sits at the top left, also in fullscreen', async ({ page }) => {
+  await openTerminal(page);
+  const menu = await box(page, 'terminal-menu');
+  const title = (await page.locator('h1').boundingBox())!;
+  expect(menu.x + menu.width).toBeLessThanOrEqual(title.x);
+  expect(menu.y + menu.height).toBeLessThanOrEqual((await page.locator('.xterm-screen').boundingBox())!.y);
+
+  await page.getByTestId('terminal-fullscreen').click();
+  const exit = (await page.getByRole('button', { name: 'Exit fullscreen' }).boundingBox())!;
+  const fullMenu = await box(page, 'terminal-menu');
+  expect(fullMenu.x + fullMenu.width).toBeLessThanOrEqual(exit.x);
+  expect(Math.abs(fullMenu.y - exit.y)).toBeLessThan(1);
+});
+
+test('menu drawer lies over the left of the terminal without resizing it', async ({ page }) => {
+  await openTerminal(page);
+  const before = { resizes: await resizeCount(page), size: await lastResize(page) };
+  await page.getByTestId('terminal-menu').click();
+  const drawer = await box(page, 'terminal-menu-drawer');
+  const terminal = (await measure(page)).box;
+  expect(Math.abs(drawer.x - terminal.left)).toBeLessThan(1);
+  expect(Math.abs(drawer.y - terminal.top)).toBeLessThan(1);
+  expect(Math.abs(drawer.height - terminal.height)).toBeLessThan(1);
+  expect(drawer.width).toBeLessThan(terminal.width / 4);
+  // Ctrl, Alt and Esc come first
+  await expect(page.getByTestId('terminal-menu-drawer').getByRole('button').first()).toHaveText('Ctrl');
+  await expect(page.getByTestId('terminal-menu-drawer').getByRole('button').nth(2)).toHaveText('Esc');
+  await expect(page).toHaveScreenshot('terminal-menu.png');
+
+  await page.getByTestId('terminal-menu').click();
+  await expect(page.getByTestId('terminal-menu-drawer')).toHaveCount(0);
+  await twoFrames(page);
+  expect(await resizeCount(page)).toBe(before.resizes);
+  expect(await lastResize(page)).toEqual(before.size);
+});
+
+test('menu drawer keys work with extra keys off and keep the drawer open', async ({ page }) => {
+  await openTerminal(page, { extra_keys: false });
+  await page.getByTestId('terminal-menu').click();
+  const drawer = page.getByTestId('terminal-menu-drawer');
+  await expect(page.getByTestId('extra-keys')).toHaveCount(0);
+  const ctrl = drawer.getByRole('button', { name: 'Ctrl', exact: true });
+  await ctrl.click();
+  await expect(ctrl).toHaveAttribute('style', /background: white/);
+  // focus goes back to the terminal, so the next typed key takes the modifier
+  await expect.poll(() => terminalFocused(page)).toBe(true);
+  await page.keyboard.type('c');
+  await drawer.getByRole('button', { name: 'Esc', exact: true }).click();
+  await expect.poll(() => sentInput(page)).toEqual(['\x03', '\x1b']);
+  await expect(drawer).toBeVisible();
+});
+
+test('B closes the menu drawer and gives focus back to the terminal', async ({ page }) => {
+  await openTerminal(page);
+  await page.getByTestId('terminal-menu').click();
+  await page.getByTestId('terminal-menu-drawer').getByRole('button', { name: 'Alt', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('terminal-menu-drawer')).toHaveCount(0);
+  await expect.poll(() => terminalFocused(page)).toBe(true);
+  expect(await sentInput(page)).toEqual([]);
 });

@@ -8,6 +8,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 
 - **#9** The font setting is applied: font names are quoted, with a monospace fallback.
 - **#11** One-shot Ctrl/Alt modifiers and custom extra keys (`custom_keys`). Modifiers now apply to every soft key (Esc, Tab, arrows, F-keys, ^C row, custom keys) and to physical typing, using xterm's modifier codes for arrows and F-keys. Focus reports from vim/tmux no longer use up a soft modifier.
+- **#13** menu on the terminal page
 - **#20** Ctrl+V (the Paste button on the on-screen keyboard) pastes; `disable_ctrl_v_paste` sends ^V instead.
 - **#21** aarch64: the plugin is pure Python and JavaScript, and CI now runs the tests on an aarch64 runner too. (Steam Machine lightstrip support is not done.)
 - **#22** Experimental terminal API: other plugins and scripts can show a pty they own (`external_api`, see [docs/API.md](./docs/API.md)).

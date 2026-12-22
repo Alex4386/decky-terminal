@@ -30,6 +30,7 @@ Here are some use cases that you can do with Decky Terminal:
 * Login shell with a clean environment built from your user account, like a desktop terminal
 * Fullscreen mode, handheld mode (space reserved for the on-screen keyboard)
 * Extra keys: Esc, Tab, arrows, F-keys, one-shot Ctrl/Alt (#11), custom keys, below the terminal
+* Menu at the top left of the terminal page with the soft keys, keyboard and fullscreen (#13)
 * Physical keyboard support: arrows, Esc and F-keys reach the terminal, Ctrl+V pastes (#20)
 * Mouse wheel and mouse reports for apps like htop, vim and tmux
 * Bell notifications for terminals you aren't looking at

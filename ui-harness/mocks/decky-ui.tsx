@@ -45,7 +45,14 @@ const g = classMap('gamepaddialog', [
 ]);
 const cx = (...names: unknown[]) => names.filter(Boolean).join(' ');
 
-export const Focusable = (props: AnyProps) => <div {...domProps(props)} />;
+// Game Mode turns a keyboard Esc into B, which goes to the nearest onCancelButton
+export const Focusable = (props: AnyProps) => <div {...domProps(props)} onKeyDown={(e) => {
+  if (props.onCancelButton && e.key === 'Escape') {
+    e.stopPropagation();
+    props.onCancelButton(e);
+  }
+  props.onKeyDown?.(e);
+}} />;
 
 // Steam's global button classes; DialogButton is the Secondary variant
 export const DialogButton = ({ className, ...props }: AnyProps) =>

@@ -95,7 +95,8 @@ bundle `dist/index.js` is built as before and never includes it.
   (`steam.css`: dark background, Steam blue toggles, "Motiva Sans"/Arial,
   the status header and button-hint footer drawn over the page). `TextField`
   is a class component with `m_elInput` like Steam's; `findModuleExport`
-  finds nothing, so callers take their fallbacks.
+  finds nothing, so callers take their fallbacks. A keyboard Esc inside a
+  `Focusable` with `onCancelButton` calls it, standing in for B.
 - Two `@decky/ui` flavours (`?dfl=4|5`): 4.x as Decky Loader 3 injects it
   (old Steam client) and 5.x as Decky Loader 4 does (ES-module Steam
   client, #27). In 5.x `staticClasses` has no `Text`/`Label`/
@@ -135,7 +136,7 @@ error.
 |---|---|
 | `settings.spec.ts` | The 7 section headers in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description and control; a toggle, the shell dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
 | `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one navigates, then closes the side menu; Add Terminal calls `create_terminal`, lists it and opens it through `Navigation` (#27; stays in the panel with `open_terminal_on_create` off); with `Navigation` empty it falls back to `Router`; a failing `create_terminal` shows a toast; removing a terminal drops it from the list; the title-bar cog opens settings |
-| `terminal.spec.ts` | Default page; extra keys bottom row; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
+| `terminal.spec.ts` | Default page; extra keys bottom row; menu button at the top left (also in fullscreen), the menu drawer over the left of the terminal with Ctrl, Alt, Esc first and no resize when it opens or closes, drawer Ctrl then typed `c` -> `\x03` and Esc -> `\x1b` with extra keys off and the drawer still open, B (Esc in the mock) closes it and focus goes back to the terminal; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
 Layout checks on each terminal scenario: the terminal box is inside the
 viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row
@@ -186,7 +187,7 @@ for how it really looks and feels. Only a device can check:
 
 - the on-screen keyboard: that the hidden text field really opens it, Paste
   (#20), refocus after it closes, handheld mode keeping it off the prompt;
-- gamepad focus and buttons: d-pad between header, terminal and extra keys,
+- gamepad focus and buttons: d-pad between header, terminal, extra keys and the menu, B closing the menu,
   `use_dpad`, A/B with `gamepad_ab_keys`, holding B, QAM over the page;
 - real Steam routing (`useParams`, the Router context), bell toasts, sleep and
   resume, and a resolution change when docked.
@@ -307,6 +308,7 @@ tick them.
 - [ ] F1-F4 work in `mc`/`htop`/nano help; F5-F12 unchanged.
 - [ ] Arrows work in the shell and in vim/less/htop (application cursor mode).
 - [ ] Ctrl+Left sends `\e[1;5D`, Alt+F5 `\e[15;3~` (check with `cat -v`); Esc, Tab, Shift+Tab (`\e[Z`), ^C/^D/^R/^Z and custom keys take the one-shot Ctrl/Alt and release it.
+- [ ] Menu (#13): the button at the top left (and left of "Exit fullscreen") opens a column over the left of the terminal; the terminal doesn't resize (`tput cols; tput lines` unchanged). With the OSK open (and with handheld mode on and off) the menu button and the drawer keys stay reachable and aren't covered; soft Ctrl then a key from the OSK sends the chord; B and the menu button close it and the terminal gets focus back; d-pad focus moves between the drawer and the header. Works with `extra_keys` off.
 - [ ] Inside vim/neovim/tmux (focus reporting on): tapping soft Ctrl/Alt then a key still applies the modifier.
 - [ ] Handheld mode + extra keys: 3 rows are taken off only when both are on; check the bottom keys aren't covered by the OSK.
 
