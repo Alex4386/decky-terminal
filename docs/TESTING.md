@@ -53,6 +53,7 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 | `test_tmux.py` | Persistent sessions: off never runs tmux, plain pty without tmux, restore after shutdown, re-attach re-sends modes, removal kills the session, uninstall watchdog (most need tmux) |
 | `test_api_server.py` | Terminal API socket: private permissions, peer uid check, live toggle, fd adoption, bad requests, external terminal cap, off by default |
 | `test_common.py` | Config merge helper |
+| `test_antipatterns.py` | No plugin-owned WebSocket/HTTP server in `main.py`, `py_modules/` or `src/` (UNIX sockets allowed) |
 
 ### CI
 
