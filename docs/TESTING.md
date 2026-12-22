@@ -276,7 +276,7 @@ tick them.
 - [ ] `disable_virtual_keyboard`: tapping the terminal or the keyboard button doesn't open the OSK.
 - [ ] Reload the plugin (or update it) with a terminal open: the page shows "Shell exited" and does not loop reconnecting; shells were stopped (no orphaned shells in `ps`).
 - [ ] Sleep and resume the Deck with a terminal open: it keeps working; the screen is not drawn twice.
-- [ ] Settings page: sections Shell, Appearance, Input, Extra Keys, Behavior, Advanced, Experimental in that order, each a title only; descriptions are one plain sentence.
+- [ ] Settings page: sections Shell, Appearance, Input, Extra Keys, Behavior, Experimental in that order, each a title only; descriptions are one plain sentence.
 - [ ] Settings > Reset to defaults: asks for confirmation, then every row shows its default.
 
 ### Regression: #9 font, #11 modifiers, #20 paste, #24 route

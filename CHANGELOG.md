@@ -26,7 +26,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Mouse wheel: mouse reports, arrow keys in full-screen apps, or scrollback (`custom_wheel_handling`).
 - Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
 - Stock `@decky/ui` components instead of custom markup: `PanelSectionRow`/`ButtonItem` in the side panel (the settings cog moved to the title bar, next to the loader's back button), `ToggleField`/`DropdownItem`/`TextField` with label and description and Steam's section headers on the settings pages.
-- Settings page rebuilt from one list of rows, grouped into sections (Shell, Appearance, Input, Extra Keys, Behavior, Advanced, Experimental), and "Reset to defaults".
+- Settings page rebuilt from one list of rows, grouped into sections (Shell, Appearance, Input, Extra Keys, Behavior, Experimental), and "Reset to defaults".
 - Settings and terminal page text is plain: section titles only, one short sentence per setting.
 - New toggles: clean environment (`clean_environment`), Tab/Shift+Tab soft keys (`extra_keys_tab`), refocus after the on-screen keyboard closes (`refocus_after_osk`). Nano ^O/^X soft keys are opt-in (`extra_keys_nano`).
 - The terminal refits and sends the new size when the window resizes (e.g. docking to an external display); the captured-input status button stays on one line.

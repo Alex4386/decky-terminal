@@ -92,11 +92,6 @@ Panel and notifications.
 | `open_terminal_on_create` | boolean | `true` | no | Open a terminal right after adding it |
 | `bell_notifications` | boolean | `true` | no | Show a notification when a terminal in the background rings the bell |
 
-### Advanced
-
-| Key | Type | Default | Experimental | What it does |
-|---|---|---|---|---|
-
 ### Experimental
 Off by default.
 
