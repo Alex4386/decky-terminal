@@ -17,16 +17,15 @@ pnpm test:backend     # python3 -m unittest discover -s tests -t . -v
 pnpm test:ui          # UI screenshots, layout checks and user flows in Chromium (not part of `pnpm test`)
 ```
 
-Decky Loader runs the backend with Python 3.11 and ships aiohttp. To match it
-locally:
+Decky Loader runs the backend with Python 3.11. To match it locally:
 
 ```sh
-uv venv -p 3.11 .venv && uv pip install -p .venv aiohttp
+uv venv -p 3.11 .venv
 PATH="$PWD/.venv/bin:$PATH" pnpm test
 ```
 
-Without aiohttp the WebSocket tests are skipped; without tmux the persistent
-session tests are skipped. CI installs both, so nothing is skipped there.
+Without tmux the persistent session tests are skipped. CI installs it, so
+nothing is skipped there.
 
 ### What each suite covers
 
@@ -40,7 +39,6 @@ stripping; tested modules must not import `@decky/*` or React):
 | `fit.test.ts` | Terminal size and page padding for every extra-keys position/layout, handheld and fullscreen combination |
 | `focus.test.ts` | "Is the user looking at this terminal" check used to skip bell toasts |
 | `font.test.ts` | Font family quoting (#9) |
-| `io.test.ts` | WebSocket transport: secret only in the subprotocol, open order, 4404, fallback to Decky events, reconnect |
 | `keys.test.ts` | Soft-key sequences, Ctrl/Alt modifiers (#11), cursor modes, Shift+Enter, focus reports, captured input and A/B mapping |
 | `mouse.test.ts` | Wheel accumulation and SGR / SGR-pixel / X10 encoding, pointer-to-cell |
 | `steam_screenshot.test.ts` | `scripts/steam-screenshot.mjs` argument parsing and debug-target choice |
@@ -52,7 +50,6 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 | `test_terminal.py` | pty I/O, split UTF-8, OSC titles, resize, exit code event, replay without duplicates, shutdown kills the process group, bell throttling |
 | `test_decky_terminal.py` | Config load/corrupt fallback/concurrent writes/reset, clean login environment, `-l` rule, create/remove/unload, bell event content |
 | `test_main.py` | `send_terminal_binary` latin-1 encoding and rejection |
-| `test_io_server.py` | WebSocket server: auth, 4404, input/resize/binary, no output in Decky events, per-client replay, unload speed (needs aiohttp) |
 | `test_tmux.py` | Persistent sessions: off never runs tmux, plain pty without tmux, restore after shutdown, re-attach re-sends modes, removal kills the session, uninstall watchdog (most need tmux) |
 | `test_api_server.py` | Terminal API socket: private permissions, peer uid check, live toggle, fd adoption, bad requests, external terminal cap, off by default |
 | `test_common.py` | Config merge helper |
@@ -61,7 +58,7 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 
 `.github/workflows/test.yml` runs on every push and pull request on two
 runners: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm` (aarch64, #21). Each
-installs tmux and aiohttp on Python 3.11 and Node 24, then runs typecheck,
+installs tmux on Python 3.11 and Node 24, then runs typecheck,
 build, and both test suites. The x86_64 leg also runs `pnpm build-zip` and
 uploads the zip as the artifact `decky-terminal-<short sha>`. A separate `ui`
 job runs the UI tests below.
@@ -106,8 +103,7 @@ bundle `dist/index.js` is built as before and never includes it.
   still relies on either fails. Playwright runs every test in both projects
   (`loader4-dfl5`, `loader3-dfl4`) against the same screenshots.
 - `mocks/decky-api.ts`: an in-memory backend for the RPCs in `main.py`,
-  Decky events, and recorded toasts. `get_io_endpoint` returns null, so the
-  terminal uses the Decky-events transport. A terminal replays a fixed screen
+  Decky events, and recorded toasts. A terminal replays a fixed screen
   (colored prompt, Korean and emoji, a box-drawing meter) and echoes input.
   Unknown RPC names throw, so a renamed call fails the tests.
 - `window.__harness` exposes `calls`, `toasts` and `navigations` (the
@@ -184,7 +180,7 @@ baseline.
 **What the mocks can't tell you.** They approximate Steam's styles, not copy
 them: fonts, spacing, focus rings and controller navigation differ, the
 on-screen keyboard isn't there, the dropdown menu and modals only imitate
-Steam's, `SteamSpinner` is text, and the I/O is the Decky-events path, not the private WebSocket. Use
+Steam's, `SteamSpinner` is text. Use
 the screenshots to catch layout regressions and the on-device checklist below
 for how it really looks and feels. Only a device can check:
 
@@ -192,8 +188,6 @@ for how it really looks and feels. Only a device can check:
   (#20), refocus after it closes, handheld mode keeping it off the prompt;
 - gamepad focus and buttons: d-pad between header, terminal and extra keys,
   `use_dpad`, A/B with `gamepad_ab_keys`, holding B, QAM over the page;
-- the private WebSocket (`io_transport`), its fallback and reconnect after a
-  plugin reload, and whether anything lands in Steam's logs;
 - real Steam routing (`useParams`, the Router context), bell toasts, sleep and
   resume, and a resolution change when docked.
 
@@ -337,14 +331,6 @@ With a USB or Bluetooth keyboard:
 - [ ] Touchscreen scrolling and text selection still work.
 - [ ] Ctrl+wheel over the terminal doesn't zoom Steam.
 - [ ] Toggle off, reopen the terminal: xterm's own wheel handling is back.
-
-### Private I/O (`io_transport`)
-
-- [ ] Default `websocket`: the terminal works (Steam accepts the `ws://127.0.0.1` connection with the custom subprotocol; the plugin's Python has aiohttp).
-- [ ] After typing a recognisable string and printing output, `webhelper_js.txt` and the Decky log contain neither. Note whether the endpoint secret appears there.
-- [ ] `decky`: reopen the terminal, it still works.
-- [ ] Forced socket failure (for example block the port): the terminal falls back to Decky events and keeps working.
-- [ ] Mouse reports (binary frames) and resize on fullscreen enter/exit work on both transports.
 
 ### Bell (`bell_notifications`)
 

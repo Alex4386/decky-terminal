@@ -9,7 +9,6 @@ export const SETTINGS_GROUPS = [
     { id: 'input', title: 'Input' },
     { id: 'extra_keys', title: 'Extra Keys' },
     { id: 'behavior', title: 'Behavior' },
-    { id: 'advanced', title: 'Advanced' },
     { id: 'experimental', title: 'Experimental' },
 ] as const;
 export type SettingsGroup = typeof SETTINGS_GROUPS[number]['id'];
@@ -19,7 +18,7 @@ export type Row = { label: string; description: string; group: SettingsGroup } &
     | { kind: 'shell'; key: 'default_shell' }
     | { kind: 'text'; key: 'font_family' }
     | { kind: 'number'; key: 'font_size' | 'scrollback' }
-    | { kind: 'select'; key: 'io_transport' | 'extra_keys_position' | 'extra_keys_layout'; options: { label: string; data: string }[] }
+    | { kind: 'select'; key: 'extra_keys_position' | 'extra_keys_layout'; options: { label: string; data: string }[] }
 );
 
 export const ROWS: Row[] = [
@@ -56,11 +55,6 @@ export const ROWS: Row[] = [
 
     { group: 'behavior', kind: 'toggle', key: 'open_terminal_on_create', label: 'Open New Terminals', description: 'Open a terminal right after adding it' },
     { group: 'behavior', kind: 'toggle', key: 'bell_notifications', label: 'Bell Notifications', description: 'Show a notification when a terminal in the background rings the bell' },
-
-    { group: 'advanced', kind: 'select', key: 'io_transport', label: 'Terminal I/O', description: 'Change how terminal input and output are sent', options: [
-        { label: 'Direct', data: 'websocket' },
-        { label: 'Decky events', data: 'decky' },
-    ] },
 
     { group: 'experimental', kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },
     { group: 'experimental', kind: 'toggle', key: 'capture_input', label: 'Capture Terminal Input', description: 'Keep arrows, Tab, Esc and Enter in the terminal' },

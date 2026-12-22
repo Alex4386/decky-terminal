@@ -1,18 +1,21 @@
 import { call, addEventListener, removeEventListener } from "@decky/api";
-import { Endpoint, FallbackIO, IOHandlers, TerminalIO, TerminalSocket } from "./common/io";
-import { IoTransport } from "./common/config";
 
-let endpointPromise: Promise<Endpoint | null> | null = null;
+export interface TerminalIO {
+  connect(): Promise<boolean>;
+  input(data: string): void;
+  // xterm's onBinary: one char per byte (e.g. X10 mouse reports)
+  binary(data: string): void;
+  resize(rows: number, cols: number): void;
+  dispose(): void;
+}
 
-// cached; refreshed on reconnect because a plugin restart changes port and secret
-const getEndpoint = (refresh: boolean) => {
-  if (!endpointPromise || refresh) {
-    endpointPromise = call<[], Endpoint | null>("get_io_endpoint").catch(() => null);
-  }
-  return endpointPromise;
-};
+export interface IOHandlers {
+  onOutput: (data: string) => void;
+  // the backend no longer knows this terminal (removed, or plugin restarted)
+  onGone: () => void;
+}
 
-// The original transport: Decky call() and events. Decky logs both verbatim.
+// Terminal I/O over Decky call() and events.
 class DeckyEventIO implements TerminalIO {
   private disposed = false;
   private subscribed = false;
@@ -63,7 +66,4 @@ class DeckyEventIO implements TerminalIO {
   }
 }
 
-export const openTerminalIO = (id: string, transport: IoTransport, handlers: IOHandlers): TerminalIO =>
-  transport === 'decky'
-    ? new DeckyEventIO(id, handlers)
-    : new FallbackIO(new TerminalSocket(id, getEndpoint, handlers), () => new DeckyEventIO(id, handlers));
+export const openTerminalIO = (id: string, handlers: IOHandlers): TerminalIO => new DeckyEventIO(id, handlers);

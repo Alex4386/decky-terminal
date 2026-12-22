@@ -84,8 +84,6 @@ const ROUTES: Record<string, (...args: any[]) => unknown> = {
     return id;
   },
   remove_terminal: (id: string) => { backend.terminals = backend.terminals.filter((t) => t.id !== id); return true; },
-  // null: no private socket, so the frontend falls back to Decky events
-  get_io_endpoint: () => null,
   subscribe_terminal: (id: string) => Boolean(find(id)),
   unsubscribe_terminal: (id: string) => Boolean(find(id)),
   send_terminal_buffer: (id: string) => {

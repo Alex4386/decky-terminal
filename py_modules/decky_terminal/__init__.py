@@ -22,7 +22,6 @@ class DeckyTerminal:
     def __init__(self) -> None:
         self._terminal_sessions: Dict[str, Terminal] = dict()
         self._config_lock = asyncio.Lock()
-        self.io_server = None
         self.api_server = None
         self._api_lock = asyncio.Lock()
         self.tmux: Optional[Tmux] = None
@@ -31,15 +30,6 @@ class DeckyTerminal:
     async def setup(self):
         await self._setup_tmux()
         await self.sync_api_server()
-        try:
-            # aiohttp ships with Decky Loader; without it the frontend falls back to Decky events
-            from .io_server import IOServer
-
-            server = IOServer(self.get_terminal)
-            await server.start()
-            self.io_server = server
-        except Exception as e:
-            decky.logger.exception("[terminal][ERROR] I/O server failed to start: %s", e)
 
     async def sync_api_server(self):
         """Start or stop the terminal API to match the external_api setting."""
@@ -85,9 +75,6 @@ class DeckyTerminal:
             except Exception as e:
                 decky.logger.exception("[terminal][%s] restoring tmux session failed: %s", terminal_id, e)
 
-    def get_io_endpoint(self) -> Optional[dict]:
-        return self.io_server.endpoint() if self.io_server is not None else None
-
     async def unload(self):
         # API first: an attach during the shutdown below would leak its terminal
         async with self._api_lock:
@@ -98,9 +85,6 @@ class DeckyTerminal:
         terminals = list(self._terminal_sessions.values())
         self._terminal_sessions.clear()
         await asyncio.gather(*(t.shutdown(kill_session=False) for t in terminals), return_exceptions=True)
-        server, self.io_server = self.io_server, None
-        if server is not None:
-            await server.stop()
 
     async def uninstall(self, cleanup_delay: float = 60):
         # Decky also calls this before every update: keep the sessions and let a

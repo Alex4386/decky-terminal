@@ -52,11 +52,8 @@ test('withDefaults falls back to the default scrollback for invalid values', () 
   assert.equal(withDefaults({ unicode11_widths: false }).unicode11_widths, false);
 });
 
-test('withDefaults validates io_transport against its allowed values', () => {
-  assert.equal(withDefaults({ io_transport: 'decky' }).io_transport, 'decky');
-  for (const io_transport of ['WebSocket', 'tcp', '', 1]) {
-    assert.equal(withDefaults({ io_transport }).io_transport, 'websocket');
-  }
+test('withDefaults ignores keys it does not know', () => {
+  assert.equal('io_transport' in withDefaults({ io_transport: 'websocket' }), false);
 });
 
 test('withDefaults validates the extra keys position and layout', () => {

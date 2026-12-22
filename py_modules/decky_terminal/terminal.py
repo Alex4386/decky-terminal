@@ -18,13 +18,9 @@ READ_CHUNK = 65536
 READ_BUDGET = 262144
 REPLAY_LIMIT = 262144
 OSC_LIMIT = 4096
-CLOSE_NOT_FOUND = 4404
 BELL_THROTTLE_SECONDS = 3.0
 # RIS (full reset): clears the view's screen and scrollback before a replay
 RESET = "\x1bc"
-
-# outbox key for the Decky event transport (subscribe/unsubscribe)
-DECKY = "decky"
 
 
 class OutputScanner:
@@ -123,6 +119,7 @@ class Terminal:
 
         self.process: Optional[asyncio.subprocess.Process] = None
         self.master_fd: Optional[int] = None
+        self.is_subscribed = False
         self.completed = False
         self.exitcode: Optional[int] = None
         self.external = False
@@ -132,8 +129,7 @@ class Terminal:
         self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._scanner = OutputScanner()
         self._replay = bytearray()
-        # receiver (DECKY or a WebSocket) -> output not yet sent to it
-        self._outbox: Dict[object, List[str]] = {}
+        self._pending_out: List[str] = []
         self._out_event = asyncio.Event()
         self._write_buffer = bytearray()
         self._writer_active = False
@@ -269,16 +265,6 @@ class Terminal:
         if self.persistent and kill_session:
             await self.tmux.kill_session(self.id)
 
-        # tell open views the terminal is gone instead of leaving them reconnecting;
-        # a detached persistent session comes back, so its views may reconnect
-        gone = kill_session or not self.persistent
-        sockets = [r for r in self._outbox if r is not DECKY] if gone else []
-        self._outbox.clear()
-        await asyncio.gather(
-            *(asyncio.wait_for(ws.close(code=CLOSE_NOT_FOUND, message=b"terminal closed"), 1) for ws in sockets),
-            return_exceptions=True,
-        )
-
         for task in self._tasks:
             task.cancel()
         self._tasks.clear()
@@ -395,58 +381,43 @@ class Terminal:
         task.add_done_callback(self._bell_tasks.discard)
 
     def _queue_output(self, text: str):
-        for pending in self._outbox.values():
-            pending.append(text)
-        if self._outbox:
-            self._out_event.set()
+        if not self.is_subscribed:
+            return
+        self._pending_out.append(text)
+        self._out_event.set()
 
     async def _sender(self):
         # single sender keeps output ordered and coalesces bursts
         while True:
             await self._out_event.wait()
             self._out_event.clear()
-            for receiver in list(self._outbox):
-                # re-read: a replay may have replaced the list during an earlier await
-                pending = self._outbox.get(receiver)
-                if not pending:
-                    continue
-                self._outbox[receiver] = []
-                data = "".join(pending)
-                try:
-                    if receiver is DECKY:
-                        await decky.emit("terminal_output#" + self.id, data)
-                    else:
-                        await receiver.send_str(data)
-                except Exception as e:
-                    decky.logger.warning("[terminal][%s] send failed: %s", self.id, e)
-                    if receiver is not DECKY:
-                        self._outbox.pop(receiver, None)
+            if not self._pending_out:
+                continue
+            data = "".join(self._pending_out)
+            self._pending_out.clear()
+            try:
+                await decky.emit("terminal_output#" + self.id, data)
+            except Exception as e:
+                decky.logger.warning("[terminal][%s] send failed: %s", self.id, e)
 
-    # RECEIVERS ============================================
-    # Output goes to private WebSockets (io_server.py) and, for the 'decky'
-    # transport, to Decky events, which Decky logs verbatim.
+    # SUBSCRIPTION =========================================
     def subscribe(self) -> bool:
-        self._outbox.setdefault(DECKY, [])
+        self.is_subscribed = True
         return True
 
     def unsubscribe(self) -> bool:
-        self._outbox.pop(DECKY, None)
+        self.is_subscribed = False
+        self._pending_out.clear()
         return True
 
-    def attach(self, ws) -> None:
-        self._outbox.setdefault(ws, [])
-
-    def detach(self, ws) -> None:
-        self._outbox.pop(ws, None)
-
-    async def send_current_buffer(self, receiver=DECKY):
-        if receiver not in self._outbox:
+    async def send_current_buffer(self):
+        if not self.is_subscribed:
             return
         if self.persistent and not self.completed and not self._closing:
             # A view starts as a blank xterm. tmux sends modes (mouse tracking,
             # bracketed paste, alternate screen) only when a client attaches or
             # they change, and refresh-client only repaints, so attach a fresh client.
-            self._outbox[receiver] = []
+            self._pending_out.clear()
             await self._reattach()
             return
         if not self._replay:
@@ -456,7 +427,7 @@ class Terminal:
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         # pending live output is already in the replay; sending both would duplicate it.
         # RIS first: live output already sent since the view attached is in it too.
-        self._outbox[receiver] = [RESET + decoder.decode(bytes(self._replay))]
+        self._pending_out[:] = [RESET + decoder.decode(bytes(self._replay))]
         self._out_event.set()
 
     # SERIALIZE ============================================

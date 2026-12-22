@@ -1,9 +1,6 @@
 // type-only: node --test can't resolve the extensionless runtime import
 import type { CustomKey } from './keys';
 
-// 'websocket' keeps keystrokes and output out of Decky's logs; 'decky' uses call()/events.
-export const IO_TRANSPORTS = ['websocket', 'decky'] as const;
-export type IoTransport = typeof IO_TRANSPORTS[number];
 export const EXTRA_KEYS_POSITIONS = ['bottom', 'left', 'right'] as const;
 export type ExtraKeysPosition = typeof EXTRA_KEYS_POSITIONS[number];
 export const EXTRA_KEYS_LAYOUTS = ['row', 'grid'] as const;
@@ -33,7 +30,6 @@ export interface Config {
   use_display: boolean;
   shift_enter_sends_meta_enter: boolean;
   capture_physical_keys: boolean;
-  io_transport: IoTransport;
   bell_notifications: boolean;
   custom_wheel_handling: boolean;
   refocus_after_osk: boolean;
@@ -66,7 +62,6 @@ export const DEFAULT_CONFIG: Config = {
   use_display: false,
   shift_enter_sends_meta_enter: false,
   capture_physical_keys: true,
-  io_transport: 'websocket',
   bell_notifications: true,
   custom_wheel_handling: true,
   refocus_after_osk: true,
@@ -92,7 +87,6 @@ export const withDefaults = (raw: unknown): Config => {
   for (const key of Object.keys(DEFAULT_CONFIG)) {
     if (typeof src[key] === typeof config[key]) config[key] = src[key];
   }
-  if (!IO_TRANSPORTS.includes(config.io_transport as IoTransport)) config.io_transport = DEFAULT_CONFIG.io_transport;
   if (!EXTRA_KEYS_POSITIONS.includes(config.extra_keys_position as ExtraKeysPosition)) config.extra_keys_position = DEFAULT_CONFIG.extra_keys_position;
   if (!EXTRA_KEYS_LAYOUTS.includes(config.extra_keys_layout as ExtraKeysLayout)) config.extra_keys_layout = DEFAULT_CONFIG.extra_keys_layout;
   config.font_size = parsePositiveInt(src.font_size);

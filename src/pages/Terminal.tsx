@@ -21,8 +21,7 @@ import { setShownTerminal, clearShownTerminal } from "../common/focus";
 import { Config, DEFAULT_CONFIG, withDefaults } from "../common/config";
 import { DEFAULT_FONT_FAMILY, buildFontFamily } from "../common/font";
 import { extraKeysShown, pagePadding, terminalSize } from "../common/fit";
-import { TerminalIO } from "../common/io";
-import { openTerminalIO } from "../io";
+import { TerminalIO, openTerminalIO } from "../io";
 import { cellAt, encodeWheel, isMouseEncoding, pixelAt, wheelArrows, wheelStep } from "../common/mouse";
 
 // Steam's hook for its VirtualKeyboardManager, matched by source; no-op if Steam changes it
@@ -237,10 +236,9 @@ const Terminal: FC = () => {
       if (terminalResult.title) setTitle(terminalResult.title);
       if (terminalResult.is_completed) markShellExited(terminalResult.exitcode);
 
-      const io = openTerminalIO(id, localConfig.io_transport, {
+      const io = openTerminalIO(id, {
         onOutput: (data) => xterm.write(data),
         onGone: () => { onTerminalGone().catch((e) => console.error('get_terminal failed', e)); },
-        onReconnect: () => xterm.reset(),
       });
       ioRef.current = io;
       session.disposables.push({

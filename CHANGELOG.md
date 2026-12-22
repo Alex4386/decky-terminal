@@ -42,14 +42,12 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 ### Privacy
 
 - Keystrokes and terminal output are no longer logged by the frontend.
-- Terminal input and output use a private local WebSocket (127.0.0.1, per-start secret in the subprotocol) instead of Decky events, so they stay out of Steam's logs (`io_transport`).
 - Bell events carry only the terminal id.
 
 ### Breaking and behaviour changes
 
 - **Clean login environment:** shells start with an environment built from your user account instead of inheriting Decky's service environment. Variables you got from the service are gone; set them in your shell profile, or turn off `clean_environment` for the old behaviour.
 - **Login shell:** known shells start with `-l`, so profile files are loaded. Turn off `login_shell` for the old behaviour.
-- **WebSocket transport by default:** set `io_transport` to `decky` to go back to Decky events (falls back automatically if the socket can't open).
 - Resize no longer types an escape sequence into the shell.
 
 ### Build and release

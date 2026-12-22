@@ -65,10 +65,9 @@ test('settings page: dropdowns write the chosen option', async ({ page }) => {
   await page.goto(harnessUrl('settings'));
   await choose(page, 'Default Shell', '/usr/bin/zsh');
   await choose(page, 'Extra Keys Position', 'Right');
-  await choose(page, 'Terminal I/O', 'Decky events');
   // dropdowns save at once, one call each
   expect(await savedConfig(page)).toEqual([
-    { default_shell: '/usr/bin/zsh' }, { extra_keys_position: 'right' }, { io_transport: 'decky' },
+    { default_shell: '/usr/bin/zsh' }, { extra_keys_position: 'right' },
   ]);
   await expect(settingRow(page, 'Extra Keys Position').locator('.DialogDropDown')).toHaveText('Right');
 });

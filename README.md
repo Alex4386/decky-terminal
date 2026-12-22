@@ -97,7 +97,6 @@ Panel and notifications.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `io_transport` | `websocket` \| `decky` | `websocket` | no | Change how terminal input and output are sent |
 
 ### Experimental
 Off by default.

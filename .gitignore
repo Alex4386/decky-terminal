@@ -56,7 +56,7 @@ cli/
 cli/*
 cli/decky
 
-# Local Python env for backend tests (aiohttp)
+# Local Python env for backend tests
 .venv/
 
 # UI harness build and Playwright output
