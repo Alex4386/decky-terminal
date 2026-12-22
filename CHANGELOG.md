@@ -6,7 +6,6 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 
 ### Fixed issues
 
-- Handheld mode: bottom extra keys now sit above the on-screen keyboard area instead of inside it, where the keyboard covered them.
 - **#9** The font setting is applied: font names are quoted, with a monospace fallback.
 - **#11** One-shot Ctrl/Alt modifiers and custom extra keys (`custom_keys`). Modifiers now apply to every soft key (Esc, Tab, arrows, F-keys, ^C row, custom keys) and to physical typing, using xterm's modifier codes for arrows and F-keys. Focus reports from vim/tmux no longer use up a soft modifier.
 - **#12** Grid layout for the extra keys with inverted-T arrows (`extra_keys_layout`).
