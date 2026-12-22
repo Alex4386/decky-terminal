@@ -63,7 +63,7 @@ export const ROWS: Row[] = [
     ] },
 
     { group: 'experimental', kind: 'toggle', key: 'use_display', label: 'Use Display', description: 'Set Display environment variable to allow GUI Applications to run' },
-    { group: 'experimental', kind: 'toggle', key: 'capture_input', label: 'Capture Terminal Input', description: 'Keep arrows, Tab, Esc and Enter in the terminal instead of moving Steam focus' },
+    { group: 'experimental', kind: 'toggle', key: 'capture_input', label: 'Capture Terminal Input', description: 'Keep arrows, Tab, Esc and Enter in the terminal' },
     { group: 'experimental', kind: 'toggle', key: 'gamepad_ab_keys', label: 'A/B Send Enter/Esc', description: 'Send Enter with A and Esc with B while input is captured' },
     { group: 'experimental', kind: 'toggle', key: 'persistent_sessions', label: 'Persistent Sessions', description: 'Keep terminals running after the page or plugin closes' },
     { group: 'experimental', kind: 'toggle', key: 'external_api', label: 'Terminal API', description: 'Let other plugins and scripts show their own terminals here' },

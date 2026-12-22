@@ -105,7 +105,7 @@ Off by default.
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
 | `use_display` | boolean | `false` | yes | Set Display environment variable to allow GUI Applications to run |
-| `capture_input` | boolean | `false` | yes | Keep arrows, Tab, Esc and Enter in the terminal instead of moving Steam focus |
+| `capture_input` | boolean | `false` | yes | Keep arrows, Tab, Esc and Enter in the terminal |
 | `gamepad_ab_keys` | boolean | `false` | yes | Send Enter with A and Esc with B while input is captured |
 | `persistent_sessions` | boolean | `false` | yes | Keep terminals running after the page or plugin closes |
 | `external_api` | boolean | `false` | yes | Let other plugins and scripts show their own terminals here |
