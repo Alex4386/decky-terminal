@@ -1,6 +1,6 @@
 import { call } from "@decky/api";
 import {
-    ConfirmModal, DialogBody, DialogBodyText, DialogButton, DialogControlsSection, DialogControlsSectionHeader,
+    ConfirmModal, DialogBody, DialogButton, DialogControlsSection, DialogControlsSectionHeader,
     DropdownItem, SteamSpinner, TextField, ToggleField, showModal,
   } from "@decky/ui";
 import { FC, useEffect, useRef, useState } from "react";
@@ -63,36 +63,31 @@ const SettingsPage: FC = () => {
         );
     };
 
-    const description = (row: Row) => <>
-        {row.description}
-        {row.source && <div style={{ fontSize: '0.8em', opacity: 0.7 }}>From {row.source}'s fork</div>}
-    </>;
-
     const renderRow = (row: Row, config: Config) => {
         switch (row.kind) {
             case 'toggle':
                 return <ToggleField
                     key={row.key}
                     label={row.label}
-                    description={description(row)}
+                    description={row.description}
                     checked={config[row.key]}
                     onChange={(value) => update({ [row.key]: value })} />;
             case 'shell':
                 return <DropdownItem
                     key={row.key}
                     label={row.label}
-                    description={description(row)}
+                    description={row.description}
                     selectedOption={config.default_shell}
                     onChange={(e) => update({ default_shell: e.data })}
                     rgOptions={[
-                        { label: 'Login shell (default)', data: '' },
+                        { label: 'Login shell', data: '' },
                         ...shells.map((n) => ({ label: n, data: n })),
                     ]} />;
             case 'select':
                 return <DropdownItem
                     key={row.key}
                     label={row.label}
-                    description={description(row)}
+                    description={row.description}
                     selectedOption={config[row.key]}
                     onChange={(e) => update({ [row.key]: e.data })}
                     rgOptions={row.options} />;
@@ -100,14 +95,14 @@ const SettingsPage: FC = () => {
                 return <TextField
                     key={row.key}
                     label={row.label}
-                    description={description(row)}
+                    description={row.description}
                     value={config[row.key]}
                     onChange={(e) => update({ [row.key]: e.target.value }, true)} />;
             case 'number':
                 return <TextField
                     key={row.key}
                     label={row.label}
-                    description={description(row)}
+                    description={row.description}
                     mustBeNumeric={true}
                     value={config[row.key]?.toString() ?? ""}
                     onChange={(e) => update({ [row.key]: parsePositiveInt(e.target.value) }, true)} />;
@@ -120,7 +115,6 @@ const SettingsPage: FC = () => {
             {SETTINGS_GROUPS.map((group) =>
                 <DialogControlsSection key={group.id}>
                     <DialogControlsSectionHeader>{group.title}</DialogControlsSectionHeader>
-                    <DialogBodyText>{group.subtitle}</DialogBodyText>
                     {ROWS.filter((row) => row.group === group.id).map((row) => renderRow(row, config))}
                 </DialogControlsSection>
             )}

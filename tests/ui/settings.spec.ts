@@ -14,13 +14,13 @@ const choose = async (page: Page, label: string, option: string) => {
   await expect(page.getByRole('menu')).toHaveCount(0);
 };
 
-test('settings page: sections in order, every row, fork credits', async ({ page }) => {
+test('settings page: sections in order, every row', async ({ page }) => {
   await page.goto(harnessUrl('settings'));
   await expect(page.getByRole('button', { name: 'Reset to defaults' })).toBeVisible();
 
   const sections = page.locator('.dt-SidebarContent .DialogControlsSection');
   await expect(sections.locator('.DialogControlsSectionHeader')).toHaveText(SETTINGS_GROUPS.map((g) => g.title));
-  await expect(sections.locator('.DialogBodyText')).toHaveText(SETTINGS_GROUPS.map((g) => g.subtitle));
+  await expect(sections.locator('.DialogBodyText')).toHaveCount(0);
   for (const [i, group] of SETTINGS_GROUPS.entries()) {
     await expect(sections.nth(i).locator('.gamepaddialog_FieldLabel'))
       .toHaveText(ROWS.filter((r) => r.group === group.id).map((r) => r.label));
@@ -30,13 +30,10 @@ test('settings page: sections in order, every row, fork credits', async ({ page 
   await expect(page.locator('.dt-SidebarContent .gamepaddialog_FieldLabel')).toHaveText(ROWS.map((r) => r.label));
   for (const row of ROWS) {
     const item = settingRow(page, row.label);
-    // the fork credit is the description's last line
-    await expect(item.locator('.gamepaddialog_FieldDescription')).toHaveText(row.description + (row.source ? `From ${row.source}'s fork` : ''));
+    await expect(item.locator('.gamepaddialog_FieldDescription')).toHaveText(row.description);
     const control = { toggle: '[role=switch]', shell: '.DialogDropDown', select: '.DialogDropDown', text: 'input', number: 'input' }[row.kind];
     await expect(item.locator(control)).toHaveCount(1);
-    if (row.source) await expect(item.getByText(`From ${row.source}'s fork`, { exact: true })).toBeVisible();
   }
-  await expect(page.getByText(/^From .*'s fork$/)).toHaveCount(ROWS.filter((r) => r.source).length);
 
   // the fixed footer would land mid-page in a full-page capture
   await page.addStyleTag({ content: '#steam-footer { display: none }' });

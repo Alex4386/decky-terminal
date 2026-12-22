@@ -19,7 +19,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 ### Features
 
 - New terminals open right away (`open_terminal_on_create`).
-- Login shell with a clean environment (`login_shell`, `default_shell` "Login shell (default)").
+- Login shell with a clean environment (`login_shell`, `default_shell` "Login shell").
 - Scrollback size (`scrollback`) and Unicode 11 character widths (`unicode11_widths`).
 - Correct F1-F4 sequences, arrows in application cursor mode, Tab and Shift+Tab keys, X10 mouse reports.
 - Physical keyboard keys reach the terminal instead of Steam (`capture_physical_keys`); Shift+Enter can send Meta+Enter (`shift_enter_sends_meta_enter`).
@@ -27,7 +27,8 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Mouse wheel: mouse reports, arrow keys in full-screen apps, or scrollback (`custom_wheel_handling`).
 - Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
 - Stock `@decky/ui` components instead of custom markup: `PanelSectionRow`/`ButtonItem` in the side panel (the settings cog moved to the title bar, next to the loader's back button), `ToggleField`/`DropdownItem`/`TextField` with label and description and Steam's section headers on the settings pages.
-- Settings page rebuilt from one list of rows, grouped into sections with a subtitle each (Shell, Appearance, Input, Extra Keys, Behavior, Privacy, Experimental), a note on options that came from a community fork, and "Reset to defaults".
+- Settings page rebuilt from one list of rows, grouped into sections (Shell, Appearance, Input, Extra Keys, Behavior, Advanced, Experimental), and "Reset to defaults".
+- Settings and terminal page text is plain: section titles only, one short sentence per setting, no fork credits, version notes or how-to hints in the UI (credits stay below).
 - Fork features that were hard-coded can now be turned off: clean environment (`clean_environment`), Tab/Shift+Tab soft keys (`extra_keys_tab`), refocus after the on-screen keyboard closes (`refocus_after_osk`). Nano ^O/^X soft keys are opt-in (`extra_keys_nano`).
 - The terminal refits and sends the new size when the window resizes (e.g. docking to an external display); the captured-input status button stays on one line.
 - Experimental: captured terminal input and A/B keys (`capture_input`, `gamepad_ab_keys`), persistent tmux sessions (`persistent_sessions`, needs tmux).

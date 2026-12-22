@@ -45,44 +45,44 @@ How new terminals start.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `default_shell` | string | `""` | no | Shell for new terminals; `""` uses your login shell |
-| `login_shell` | boolean | `true` | no | Start known shells with `-l` so profile files are loaded |
-| `clean_environment` | boolean | `true` | no | Build the shell environment from your user account; `false` inherits Decky's service environment like 0.5.x |
+| `default_shell` | string | `""` | no | Change the default shell of the terminal |
+| `login_shell` | boolean | `true` | no | Start the shell as a login shell |
+| `clean_environment` | boolean | `true` | no | Start the shell with your user's environment |
 
 ### Appearance
 Font and screen.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `font_family` | string | `""` | no | Comma-separated font list; `""` uses Hack, DejaVu Sans Mono, Noto Sans Mono |
-| `font_size` | number \| null | `null` | no | Font size in px; `null` uses the xterm default |
-| `scrollback` | number | `5000` | no | Lines kept above the screen |
-| `unicode11_widths` | boolean | `true` | no | Unicode 11 widths for emoji and wide symbols, so prompts and TUIs stay aligned |
+| `font_family` | string | `""` | no | Change the font of the terminal |
+| `font_size` | number \| null | `null` | no | Change the font size of the terminal |
+| `scrollback` | number | `5000` | no | Change the number of lines kept in the scrollback |
+| `unicode11_widths` | boolean | `true` | no | Use Unicode 11 widths for emoji and wide symbols |
 
 ### Input
 Keyboard, controller and mouse.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `use_dpad` | boolean | `false` | no | D-pad sends arrow keys |
-| `disable_virtual_keyboard` | boolean | `false` | no | Don't pop up the on-screen keyboard on tap or the keyboard button |
-| `capture_physical_keys` | boolean | `true` | no | Physical arrows, Esc and F-keys go to the terminal instead of Steam |
-| `shift_enter_sends_meta_enter` | boolean | `false` | no | Shift+Enter sends ESC CR (a new line in Claude Code; vi mode in bash) |
-| `disable_ctrl_v_paste` | boolean | `false` | no | Send `^V` to the terminal instead of pasting (#20) |
-| `custom_wheel_handling` | boolean | `true` | no | Wheel sends mouse reports, arrow keys in full-screen apps, or scrolls the scrollback |
-| `refocus_after_osk` | boolean | `true` | no | Give captured input back to the terminal when the on-screen keyboard closes |
+| `use_dpad` | boolean | `false` | no | Use DPads as arrow key in terminal |
+| `disable_virtual_keyboard` | boolean | `false` | no | Use if you don't want virtual keyboard to popup when terminal is clicked or keyboard button is pressed |
+| `capture_physical_keys` | boolean | `true` | no | Send arrows, Esc and F-keys of a physical keyboard to the terminal |
+| `shift_enter_sends_meta_enter` | boolean | `false` | no | Send Meta+Enter to the terminal on Shift+Enter |
+| `disable_ctrl_v_paste` | boolean | `false` | no | Send ^V to the terminal instead of pasting (disables Paste button on virtual keyboard) |
+| `custom_wheel_handling` | boolean | `true` | no | Send the mouse wheel to terminal applications |
+| `refocus_after_osk` | boolean | `true` | no | Focus the terminal again when the virtual keyboard closes |
 
 ### Extra Keys
 On-screen soft keys.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `handheld_mode` | boolean | `false` | no | Reserve the area the on-screen keyboard covers |
-| `extra_keys` | boolean | `false` | no | Show the extra keys (Esc, Tab, arrows, Ctrl/Alt, F-keys, custom keys) |
-| `extra_keys_position` | `bottom` \| `left` \| `right` | `bottom` | no | Extra keys below the terminal or in a scrollable column beside it (#13) |
-| `extra_keys_layout` | `row` \| `grid` | `row` | no | One row, or a wrapped grid with inverted-T arrows (#12) |
-| `extra_keys_tab` | boolean | `true` | no | Show the Tab and Shift+Tab extra keys |
-| `extra_keys_nano` | boolean | `false` | no | Show ^O and ^X extra keys (save and exit in nano) |
+| `handheld_mode` | boolean | `false` | no | Enabling this will pre-allocate the area used by virtual keyboard |
+| `extra_keys` | boolean | `false` | no | Add a row for arrow keys, Ctrl+C,D,Z, modifiers and custom keys |
+| `extra_keys_position` | `bottom` \| `left` \| `right` | `bottom` | no | Change where the extra keys are shown |
+| `extra_keys_layout` | `row` \| `grid` | `row` | no | Change how the extra keys are arranged |
+| `extra_keys_tab` | boolean | `true` | no | Show Tab and Shift+Tab in the extra keys |
+| `extra_keys_nano` | boolean | `false` | no | Show ^O and ^X in the extra keys |
 | `custom_keys` | list | `[]` | no | Your own extra keys (`label`, `send`), edited on the Extra Keys page |
 
 ### Behavior
@@ -90,26 +90,25 @@ Panel and notifications.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `open_terminal_on_create` | boolean | `true` | no | Open a terminal right after adding it in the side panel |
-| `bell_notifications` | boolean | `true` | no | Toast when a terminal you aren't looking at rings the bell |
+| `open_terminal_on_create` | boolean | `true` | no | Open a terminal right after adding it |
+| `bell_notifications` | boolean | `true` | no | Show a notification when a terminal in the background rings the bell |
 
-### Privacy
-Where terminal data goes.
+### Advanced
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `io_transport` | `websocket` \| `decky` | `websocket` | no | Private local WebSocket for terminal I/O, or the old Decky events path |
+| `io_transport` | `websocket` \| `decky` | `websocket` | no | Change how terminal input and output are sent |
 
 ### Experimental
-Off by default; may change or break on Steam updates.
+Off by default.
 
 | Key | Type | Default | Experimental | What it does |
 |---|---|---|---|---|
-| `use_display` | boolean | `false` | yes | Set `DISPLAY` so GUI applications can start |
+| `use_display` | boolean | `false` | yes | Set Display environment variable to allow GUI Applications to run |
 | `capture_input` | boolean | `false` | yes | Keep arrows, Tab, Esc and Enter in the terminal instead of moving Steam focus |
-| `gamepad_ab_keys` | boolean | `false` | yes | While input is captured, A sends Enter and B sends Esc (hold B to release) |
-| `persistent_sessions` | boolean | `false` | yes | New terminals run in tmux and survive page closes and plugin restarts (needs tmux) |
-| `external_api` | boolean | `false` | yes | Let other plugins and scripts show their own pty through a local socket ([docs/API.md](./docs/API.md)) |
+| `gamepad_ab_keys` | boolean | `false` | yes | Send Enter with A and Esc with B while input is captured |
+| `persistent_sessions` | boolean | `false` | yes | Keep terminals running after the page or plugin closes |
+| `external_api` | boolean | `false` | yes | Let other plugins and scripts show their own terminals here |
 
 ### Internal
 Not shown in Settings.

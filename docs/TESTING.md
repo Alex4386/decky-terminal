@@ -136,7 +136,7 @@ error.
 
 | File | Covers |
 |---|---|
-| `settings.spec.ts` | The 7 section headers and subtitles in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description, control and "From <name>'s fork" line; a toggle, the three kinds of dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
+| `settings.spec.ts` | The 7 section headers in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description and control; a toggle, the three kinds of dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
 | `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one navigates, then closes the side menu; Add Terminal calls `create_terminal`, lists it and opens it through `Navigation` (#27; stays in the panel with `open_terminal_on_create` off); with `Navigation` empty it falls back to `Router`; a failing `create_terminal` shows a toast; removing a terminal drops it from the list; the title-bar cog opens settings |
 | `terminal.spec.ts` | Default page; extra keys bottom row, left, right, right grid, bottom grid, grid + handheld; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
@@ -281,7 +281,7 @@ tick them.
 - [ ] `disable_virtual_keyboard`: tapping the terminal or the keyboard button doesn't open the OSK.
 - [ ] Reload the plugin (or update it) with a terminal open: the page shows "Shell exited" and does not loop reconnecting; shells were stopped (no orphaned shells in `ps`).
 - [ ] Sleep and resume the Deck with a terminal open: it keeps working; the screen is not drawn twice.
-- [ ] Settings page: sections Shell, Appearance, Input, Extra Keys, Behavior, Privacy, Experimental in that order, each with a subtitle; fork options show "From <name>'s fork".
+- [ ] Settings page: sections Shell, Appearance, Input, Extra Keys, Behavior, Advanced, Experimental in that order, each a title only; descriptions are one plain sentence.
 - [ ] Settings > Reset to defaults: asks for confirmation, then every row shows its default.
 
 ### Regression: #9 font, #11 modifiers, #20 paste, #24 route
@@ -293,7 +293,7 @@ tick them.
 
 ### Login shell and environment (`default_shell`, `login_shell`, `clean_environment`, `use_display`)
 
-- [ ] `default_shell` "Login shell (default)": the user's passwd shell starts; picking another shell from the list uses it for new terminals.
+- [ ] `default_shell` "Login shell": the user's passwd shell starts; picking another shell from the list uses it for new terminals.
 - [ ] `login_shell` on: `~/.bash_profile` / `~/.profile` is loaded (`shopt -q login_shell && echo login`). Off: it isn't.
 - [ ] `env` shows a clean environment (HOME, USER, SHELL, PATH with `~/.local/bin`) and no Decky service variables. Note anything users may miss.
 - [ ] `clean_environment` off, new terminal: `env` shows Decky's service variables (no `LD_LIBRARY_PATH`), `TERM=xterm-256color`, starts in `$HOME`; `use_display` and `persistent_sessions` (tmux) still work. On again: back to the clean environment.

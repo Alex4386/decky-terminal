@@ -231,7 +231,7 @@ const Terminal: FC = () => {
       const terminalResult = await call<[terminal_id: string], Record<string, any> | null>("get_terminal", id);
       if (!session.alive) return;
       if (terminalResult === null) {
-        xterm.write('\x1b[2m--- Terminal not found. Open it again from the side panel. ---\x1b[0m\r\n');
+        xterm.write('\x1b[2m--- Terminal Not Found ---\x1b[0m\r\n');
         return;
       }
       if (terminalResult.title) setTitle(terminalResult.title);
@@ -597,8 +597,8 @@ const Terminal: FC = () => {
   const captureButton = config?.capture_input && shellExit === null &&
     <DialogButton style={{ minWidth: '1rem', width: 'auto', minHeight: '28px', padding: '2px 8px', fontSize: '12px', whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => setCapture(!capturedRef.current)}>
       {captured
-        ? 'Input captured: Ctrl+Shift+F10' + (config.gamepad_ab_keys ? ' or hold B' : '') + ' releases'
-        : 'Steam navigation: tap to capture'}
+        ? 'Input captured'
+        : 'Capture input'}
     </DialogButton>;
 
   const ModifiedTextField = TextField as any;
@@ -610,7 +610,7 @@ const Terminal: FC = () => {
           (!fullScreen) ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem'}}>
             <h1 style={{ margin: '1rem 0', whiteSpace: 'nowrap', overflowX: 'hidden', textOverflow: 'ellipsis' }}>
               {title}
-              {shellExit !== null && <span role="status" className={quickAccessControlsClasses.Label}> Shell exited ({shellExit}). Use Back to leave.</span>}
+              {shellExit !== null && <span role="status" className={quickAccessControlsClasses.Label}> Shell exited ({shellExit})</span>}
             </h1>
             <Focusable style={{ fontSize: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
               {captureButton}

@@ -164,7 +164,7 @@ test('extra keys: nano and tab keys hidden', async ({ page }) => {
 
 test('shell exited', async ({ page }) => {
   await openTerminal(page, {}, { terminal: 'exited' });
-  await expect(page.getByRole('status')).toHaveText('Shell exited (0). Use Back to leave.');
+  await expect(page.getByRole('status')).toHaveText('Shell exited (0)');
   // input is dropped once the shell is gone
   await page.locator('.xterm-helper-textarea').focus();
   await page.keyboard.type('ls');
@@ -174,7 +174,7 @@ test('shell exited', async ({ page }) => {
 
 test('terminal not found', async ({ page }) => {
   await page.goto(harnessUrl('terminal', { terminal: 'missing' }));
-  await expect(page.locator('.xterm-rows')).toContainText('Terminal not found. Open it again from the side panel.');
+  await expect(page.locator('.xterm-rows')).toContainText('Terminal Not Found');
   expect((await calls(page)).map(([r]) => r)).not.toContain('subscribe_terminal');
   await expect(page).toHaveScreenshot('terminal-not-found.png');
 });
@@ -300,7 +300,7 @@ test('shell exit while fullscreen: leaves fullscreen and shows the exit status',
   await openTerminal(page, {}, { fullscreen: '1' });
   await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
   await emit(page, 'terminal_exit#term-1', 130);
-  await expect(page.getByRole('status')).toHaveText('Shell exited (130). Use Back to leave.');
+  await expect(page.getByRole('status')).toHaveText('Shell exited (130)');
   // fullscreen stays off and typing is dropped
   await page.getByTestId('terminal-fullscreen').click();
   await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toHaveCount(0);
@@ -313,21 +313,21 @@ test('terminal removed from the side panel while open', async ({ page }) => {
   await page.evaluate(() => { (window as any).__harness.backend.terminals = []; });
   // the backend rejects the input; the page then finds the terminal gone
   await typeInTerminal(page, 'a');
-  await expect(page.getByRole('status')).toHaveText('Shell exited (unknown). Use Back to leave.');
+  await expect(page.getByRole('status')).toHaveText('Shell exited (unknown)');
   await typeInTerminal(page, 'b');
   expect(await sentInput(page)).toEqual(['a']);
 });
 
 test('Capture Terminal Input: status button and Ctrl+Shift+F10 toggle capture', async ({ page }) => {
   await openTerminal(page, { capture_input: true });
-  const status = page.getByRole('button', { name: /^(Input captured|Steam navigation)/ });
-  await expect(status).toHaveText('Input captured: Ctrl+Shift+F10 releases');
+  const status = page.getByRole('button', { name: /^(Input captured|Capture input)$/ });
+  await expect(status).toHaveText('Input captured');
   await expect(page).toHaveScreenshot('terminal-capture-input.png');
   // captured: arrows go to the shell instead of moving Steam focus
   await page.keyboard.press('ArrowUp');
   await expect.poll(() => sentInput(page)).toEqual(['\x1b[A']);
   await page.keyboard.press('Control+Shift+F10');
-  await expect(status).toHaveText('Steam navigation: tap to capture');
+  await expect(status).toHaveText('Capture input');
   await status.click();
-  await expect(status).toHaveText('Input captured: Ctrl+Shift+F10 releases');
+  await expect(status).toHaveText('Input captured');
 });
