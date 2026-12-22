@@ -92,7 +92,8 @@ const SidePanel: FC = ({}) => {
   return <>
     <PanelSection>
       <PanelSectionRow>
-        <ButtonItem layout="below" onClick={createTerminal}>
+        {/* ButtonItem passes autoFocus through to Steam's button; the typings omit it */}
+        <ButtonItem layout="below" onClick={createTerminal} {...{ autoFocus: true }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.5rem'}}>
             <FaPlus />
             <span>Add Terminal</span>
@@ -148,7 +149,7 @@ const SidePanel: FC = ({}) => {
 
 // The loader's title bar shows this after its back button; the same button style as its own store/settings buttons
 export const TitleView: FC = () => <>
-  <div style={{ marginRight: 'auto', flex: 0.9 }}>Decky Terminal</div>
+  <div style={{ marginRight: 'auto', flex: 0.9, whiteSpace: 'nowrap' }}>Decky Terminal</div>
   <DialogButton
     style={{ height: '28px', width: '40px', minWidth: 0, padding: '10px 12px' }}
     onClick={() => {
