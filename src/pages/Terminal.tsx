@@ -6,6 +6,7 @@ import {
   GamepadButton,
   quickAccessControlsClasses,
   findModuleExport,
+  findVar,
 } from "@decky/ui";
 import { call, addEventListener, removeEventListener } from "@decky/api";
 import { FC, useRef, useState, useEffect } from "react";
@@ -25,14 +26,17 @@ import { TerminalIO, openTerminalIO } from "../io";
 import { cellAt, encodeWheel, isMouseEncoding, pixelAt, wheelArrows, wheelStep } from "../common/mouse";
 
 // Steam's hook for its VirtualKeyboardManager, matched by source; no-op if Steam changes it
-const useKeyboardManager = (findModuleExport?.((v: any) => {
+const isKeyboardManagerHook = (v: any) => {
   try {
     return typeof v === "function" && v.length === 0 &&
       /return\s*\([^;{}]*\)\?\.VirtualKeyboardManager\s*;?\s*\}/.test(v.toString());
   } catch {
     return false;
   }
-}) ?? (() => undefined)) as () => any;
+};
+// findVar (@decky/ui 5, Loader 4) also sees non-exported module variables of the ES-module client
+const useKeyboardManager = (findModuleExport?.(isKeyboardManagerHook) ?? findVar?.(isKeyboardManagerHook)
+  ?? (() => undefined)) as () => any;
 
 // Steam controller events; capture_input takes them before Steam's focus navigation
 const STEAM_INPUT_EVENTS = ["vgp_onbuttondown", "vgp_onbuttonup", "vgp_ondirection", "vgp_onok", "vgp_oncancel"];

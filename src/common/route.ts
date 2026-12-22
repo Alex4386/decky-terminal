@@ -1,4 +1,4 @@
-import { Navigation, Router, findModuleExport, useParams } from "@decky/ui";
+import { Navigation, Router, findModuleExport, findVar, useParams } from "@decky/ui";
 import { Context, createContext, useContext, useRef } from "react";
 
 // @decky/ui derives `useParams` by regex-matching Steam's minified React Router,
@@ -27,7 +27,9 @@ export const parseTerminalIdFromPath = (pathname: string | undefined): string | 
 // Game Mode routes in memory, so window.location stays at /library/home there.
 // Steam's Router context is found by displayName; if Steam renames it the context
 // is null and callers fall back.
-const RouterContext = (findModuleExport?.((v: any) => v?.displayName === "Router" && v.Provider && v.Consumer)
+const isRouterContext = (v: any) => v?.displayName === "Router" && v.Provider && v.Consumer;
+// findVar (@decky/ui 5, Loader 4) also sees non-exported module variables of the ES-module client
+const RouterContext = (findModuleExport?.(isRouterContext) ?? findVar?.(isRouterContext)
   ?? createContext(null)) as Context<any>;
 
 // Returns a getter for Steam's current route path, safe to call from event listeners.

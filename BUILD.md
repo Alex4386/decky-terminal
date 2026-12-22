@@ -3,7 +3,7 @@
 ## Prerequisites
 * Latest LTS version of NodeJS
 * pnpm
-* Python 3 (for packing the zip; Decky Loader runs the backend with Python 3.11)
+* Python 3 (for packing the zip; Decky Loader runs the backend with Python 3.14)
 
 The backend is pure Python, so no Docker or Decky CLI is needed.
 

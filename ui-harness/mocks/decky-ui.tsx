@@ -220,6 +220,7 @@ export const Navigation = query.get('navigation') === 'missing' ? {} : {
 
 // No Steam webpack modules here: callers take their fallbacks
 export const findModuleExport = (_filter: unknown): any => undefined;
+export const findVar = (_filter: unknown): any => undefined;
 export const useParams = <T,>(): T => routeParams as T;
 export const definePlugin = <T,>(fn: T): T => fn;
 

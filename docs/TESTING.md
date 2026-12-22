@@ -17,10 +17,10 @@ pnpm test:backend     # python3 -m unittest discover -s tests -t . -v
 pnpm test:ui          # UI screenshots, layout checks and user flows in Chromium (not part of `pnpm test`)
 ```
 
-Decky Loader runs the backend with Python 3.11. To match it locally:
+Decky Loader runs the backend with Python 3.14. To match it locally:
 
 ```sh
-uv venv -p 3.11 .venv
+uv venv -p 3.14 .venv
 PATH="$PWD/.venv/bin:$PATH" pnpm test
 ```
 
@@ -59,7 +59,7 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 
 `.github/workflows/test.yml` runs on every push and pull request on two
 runners: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm` (aarch64, #21). Each
-installs tmux on Python 3.11 and Node 24, then runs typecheck,
+installs tmux on Python 3.14 and Node 24, then runs typecheck,
 build, and both test suites. The x86_64 leg also runs `pnpm build-zip` and
 uploads the zip as the artifact `decky-terminal-<short sha>`. A separate `ui`
 job runs the UI tests below.
