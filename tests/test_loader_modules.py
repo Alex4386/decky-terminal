@@ -1,9 +1,11 @@
 import ast
 import glob
 import os
+import termios
 import unittest
 
 from tests.helpers import ROOT
+from decky_terminal import fake_termios
 
 # Standard library modules the backend may import. The released Decky Loader is a PyInstaller
 # binary with part of the standard library; the rest comes from the system's Python, which
@@ -37,6 +39,11 @@ class LoaderModulesTest(unittest.TestCase):
         self.assertGreater(len(files), 5)
         for path in files:
             self.assertEqual(set(imports(path)) - AVAILABLE - OURS, set(), os.path.relpath(path, ROOT))
+
+    def test_fake_termios_matches_termios(self):
+        names = [name for name in vars(fake_termios) if name.isupper()]
+        self.assertEqual({n: getattr(fake_termios, n) for n in names}, {n: getattr(termios, n) for n in names})
+        self.assertIn("TIOCSWINSZ", names)
 
 
 if __name__ == "__main__":

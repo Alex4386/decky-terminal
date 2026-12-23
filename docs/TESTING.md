@@ -54,7 +54,7 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 | `test_api_server.py` | Terminal API: socket path per uid, private permissions, peer uid check, live toggle, spawn, list, kill, attach (replay, resize, several clients, slow client, persistent terminals), sharing a pty, bad requests, off by default; the `decky-terminal` command in a pty: attach, Ctrl+A keys, exit codes, terminal restored |
 | `test_wire.py` | Protobuf codec: round trip, malformed and unknown fields, same result as Google's `protobuf` when installed |
 | `test_common.py` | Config merge helper |
-| `test_loader_modules.py` | The backend imports only standard library modules the released Decky Loader binary has (#27) |
+| `test_loader_modules.py` | The backend imports only standard library modules the released Decky Loader binary has (#27); `fake_termios` has the same values as `termios` |
 | `test_antipatterns.py` | No plugin-owned WebSocket/HTTP server in `main.py`, `py_modules/` or `src/` (UNIX sockets allowed) |
 
 ### CI

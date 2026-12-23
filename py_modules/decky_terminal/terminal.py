@@ -11,12 +11,8 @@ from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
 import decky
 
+from . import fake_termios
 from .tmux import Tmux
-
-# ioctls (same on x86_64 and aarch64). Not from termios: Decky Loader's binary doesn't bundle
-# it, nor pty and tty, and the system's Python can be another version (#27)
-TIOCSCTTY = 0x540E
-TIOCSWINSZ = 0x5414
 
 READ_CHUNK = 65536
 READ_BUDGET = 262144
@@ -250,7 +246,7 @@ class Terminal:
 
             def preexec():
                 os.setsid()
-                fcntl.ioctl(0, TIOCSCTTY, 0)
+                fcntl.ioctl(0, fake_termios.TIOCSCTTY, 0)
 
             argv = self.tmux.attach_command(self.id) if self.persistent else self.command
             self.process = await asyncio.create_subprocess_exec(
@@ -372,7 +368,7 @@ class Terminal:
     # SIZE =================================================
     @staticmethod
     def _set_winsize(fd: int, rows: int, cols: int):
-        fcntl.ioctl(fd, TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        fcntl.ioctl(fd, fake_termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
     async def change_window_size(self, rows: int, cols: int):
         self._page_size = (rows, cols)
