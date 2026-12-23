@@ -1,119 +1,136 @@
 import { call } from "@decky/api";
 import {
-    ButtonItem, DialogBody, DialogBodyText, DialogControlsSection, DialogControlsSectionHeader,
-    Focusable, SteamSpinner, TextField,
-  } from "@decky/ui";
-import { FC, useEffect, useRef, useState } from "react";
-import { FaPlus, FaTrash } from "react-icons/fa";
+  ConfirmModal, DialogBody, DialogControlsSection, DialogControlsSectionHeader, Dropdown, Field,
+  Focusable, Menu, MenuItem, SteamSpinner, TextField, ToggleField, showContextMenu, showModal,
+} from "@decky/ui";
+import { FC, useEffect, useState } from "react";
+import { FaEllipsisH, FaPlus } from "react-icons/fa";
 import { IconDialogButton } from "../../common/components";
-import { CustomKey, decodeKeySequence, parseCustomKeys } from "../../common/keys";
+import { Config, withDefaults } from "../../common/config";
+import { KeyCap, keyCapStyle } from "../../common/extra_keys";
+import { addKey, editKey } from "../../common/key_picker";
+import { KeyProfile, ProfileKey, keyLabel, moveKey, nextProfileName, readProfiles } from "../../common/keys";
 
-const describeSequence = (send: string): string => {
-    const decoded = decodeKeySequence(send);
-    if (decoded.length === 0) return "(empty)";
+const saveConfig = (config: Partial<Config>) => call<[config: Partial<Config>], boolean>("append_config", config);
 
-    return Array.from(decoded)
-        .map((char) => {
-            const code = char.charCodeAt(0);
-            if (code === 0x1b) return "ESC";
-            if (code < 0x20 || code === 0x7f) return "0x" + code.toString(16).padStart(2, "0");
-            return char;
-        })
-        .join(" ");
-};
-
-const ExtraKeysPage: FC = () => {
-    const [customKeys, setCustomKeys] = useState<CustomKey[] | null>(null);
-    const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const pendingKeysRef = useRef<CustomKey[] | null>(null);
-
-    const flush = () => {
-        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-        if (pendingKeysRef.current) {
-            call<[config: Record<string, unknown>], boolean>("append_config", { custom_keys: pendingKeysRef.current });
-            pendingKeysRef.current = null;
-        }
-    };
-
-    useEffect(() => {
-        (async () => {
-            const config = await call<[], Record<string, unknown>>("get_config");
-            setCustomKeys(parseCustomKeys(config?.custom_keys));
-        })();
-
-        // save edits made just before leaving the page instead of dropping them
-        return flush;
-    }, []);
-
-    // Debounced so typing in a field doesn't write the config on every keystroke
-    const updateKeys = (keys: CustomKey[]) => {
-        setCustomKeys(keys);
-        pendingKeysRef.current = keys;
-
-        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(flush, 500);
-    };
-
-    const updateKey = (index: number, key: Partial<CustomKey>) => {
-        if (!customKeys) return;
-        updateKeys(customKeys.map((k, i) => i === index ? { ...k, ...key } : k));
-    };
-
-    const addKey = () => {
-        updateKeys([...(customKeys ?? []), { label: "", send: "" }]);
-    };
-
-    const removeKey = (index: number) => {
-        if (!customKeys) return;
-        updateKeys(customKeys.filter((_, i) => i !== index));
-    };
-
-    if (!customKeys) return <SteamSpinner />;
-    return (
-        <DialogBody>
-            <DialogControlsSection>
-                <DialogControlsSectionHeader>Custom Keys</DialogControlsSectionHeader>
-                <DialogBodyText>
-                    Shown in the extra keys row when Extra keys is enabled.
-                    Use <code>^X</code> for control keys, <code>\e</code> for escape, <code>\xHH</code> for hex and <code>\r</code> for enter.
-                </DialogBodyText>
-
-                {
-                    // custom row: a key's label, sequence and delete button side by side
-                    customKeys.map((key, index) =>
-                        <Focusable
-                            key={index}
-                            style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                            <div style={{ width: '120px' }}>
-                                <TextField
-                                    label="Label"
-                                    value={key.label}
-                                    onChange={(e) => updateKey(index, { label: e.target.value })} />
-                            </div>
-                            <div style={{ flexGrow: 1 }}>
-                                <TextField
-                                    label="Sends"
-                                    description={describeSequence(key.send)}
-                                    value={key.send}
-                                    onChange={(e) => updateKey(index, { send: e.target.value })} />
-                            </div>
-                            <IconDialogButton style={{ alignSelf: 'center' }} onClick={() => removeKey(index)}>
-                                <FaTrash />
-                            </IconDialogButton>
-                        </Focusable>
-                    )
-                }
-
-                <ButtonItem layout="below" onClick={addKey}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.5rem'}}>
-                        <FaPlus />
-                        <span>Add Key</span>
-                    </div>
-                </ButtonItem>
-            </DialogControlsSection>
-        </DialogBody>
-    );
+const ProfileNameModal: FC<{ title: string; ok: string; initial: string; onSave: (name: string) => void; closeModal?: () => void }> =
+  ({ title, ok, initial, onSave, closeModal }) => {
+    const [name, setName] = useState(initial);
+    return <ConfirmModal
+      strTitle={title}
+      strOKButtonText={ok}
+      bOKDisabled={!name.trim()}
+      closeModal={closeModal}
+      onOK={() => {
+        if (!name.trim()) return;
+        onSave(name.trim());
+      }}>
+      <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+    </ConfirmModal>;
   };
 
-  export default ExtraKeysPage;
+const ExtraKeysPage: FC = () => {
+  const [enabled, setEnabled] = useState(false);
+  const [profiles, setProfiles] = useState<KeyProfile[] | null>(null);
+  const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      const config = withDefaults(await call<[], Record<string, unknown>>("get_config"));
+      const list = readProfiles(config as unknown as Record<string, unknown>);
+      setEnabled(config.extra_keys);
+      setActive(Math.min(config.extra_keys_profile, list.length - 1));
+      setProfiles(list);
+    })();
+  }, []);
+
+  const save = (next: KeyProfile[], nextActive = active) => {
+    setProfiles(next);
+    setActive(nextActive);
+    saveConfig({ extra_keys_profiles: next, extra_keys_profile: nextActive });
+  };
+
+  if (!profiles) return <SteamSpinner />;
+  const profile = profiles[active];
+  const profileName = (p: KeyProfile, i: number) => p.name.trim() || `Profile ${i + 1}`;
+  const updateProfile = (patch: Partial<KeyProfile>) => save(profiles.map((p, i) => i === active ? { ...p, ...patch } : p));
+  const setKeys = (keys: ProfileKey[]) => updateProfile({ keys });
+
+  const keyMenu = (index: number, target?: EventTarget) => showContextMenu(
+    <Menu label={keyLabel(profile.keys[index])}>
+      <MenuItem onClick={() => editKey(profile.keys[index], (key) => setKeys(profile.keys.map((k, i) => i === index ? key : k)))}>Edit</MenuItem>
+      <MenuItem disabled={index === 0} onClick={() => setKeys(moveKey(profile.keys, index, index - 1))}>Move Left</MenuItem>
+      <MenuItem disabled={index === profile.keys.length - 1} onClick={() => setKeys(moveKey(profile.keys, index, index + 1))}>Move Right</MenuItem>
+      <MenuItem tone="destructive" onClick={() => setKeys(profile.keys.filter((_, i) => i !== index))}>Remove</MenuItem>
+    </Menu>,
+    target,
+  );
+
+  const newProfile = () => showModal(
+    <ProfileNameModal title="New Profile" ok="Create" initial={nextProfileName(profiles)}
+      onSave={(name) => save([...profiles, { name, keys: [] }], profiles.length)} />
+  );
+
+  const profileMenu = (target?: EventTarget) => showContextMenu(
+    <Menu label={profileName(profile, active)}>
+      <MenuItem onClick={() => showModal(
+        <ProfileNameModal title="Rename Profile" ok="Save" initial={profileName(profile, active)} onSave={(name) => updateProfile({ name })} />
+      )}>Rename</MenuItem>
+      <MenuItem onClick={() => save([...profiles, { name: nextProfileName(profiles), keys: [...profile.keys] }], profiles.length)}>Duplicate</MenuItem>
+      <MenuItem tone="destructive" disabled={profiles.length === 1} onClick={() => showModal(
+        <ConfirmModal
+          strTitle="Delete Profile"
+          strDescription={`Delete "${profileName(profile, active)}"?`}
+          strOKButtonText="Delete"
+          bDestructiveWarning={true}
+          onOK={() => save(profiles.filter((_, i) => i !== active), Math.max(0, active - 1))} />
+      )}>Delete</MenuItem>
+    </Menu>,
+    target,
+  );
+
+  return (
+    <DialogBody>
+      <DialogControlsSection>
+        <ToggleField
+          label="Extra Keys"
+          description="Show a row of keys under the terminal"
+          checked={enabled}
+          onChange={(value) => {
+            setEnabled(value);
+            saveConfig({ extra_keys: value });
+          }} />
+        <Field label="Profile" childrenContainerWidth="max">
+          <Focusable flow-children="horizontal" style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+            <div style={{ flexGrow: 1, minWidth: 0 }}>
+              <Dropdown
+                selectedOption={active}
+                rgOptions={profiles.map((p, i) => ({ label: profileName(p, i), data: i }))}
+                onChange={(option) => save(profiles, option.data)} />
+            </div>
+            <IconDialogButton aria-label="New Profile" onClick={newProfile}><FaPlus /></IconDialogButton>
+            <IconDialogButton aria-label="Profile Options" onClick={(e) => profileMenu(e.currentTarget ?? undefined)}><FaEllipsisH /></IconDialogButton>
+          </Focusable>
+        </Field>
+      </DialogControlsSection>
+
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>Keys</DialogControlsSectionHeader>
+        <Focusable data-testid="profile-keys" style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', padding: '.5rem 0' }}>
+          {profile.keys.map((key, index) =>
+            <IconDialogButton key={index} style={keyCapStyle} onClick={(e) => keyMenu(index, e.currentTarget ?? undefined)}>
+              <KeyCap keyId={key} />
+            </IconDialogButton>
+          )}
+          <IconDialogButton
+            data-testid="add-key"
+            aria-label="Add Key"
+            onClick={() => addKey((key) => setKeys([...profile.keys, key]))}
+          ><FaPlus /></IconDialogButton>
+        </Focusable>
+      </DialogControlsSection>
+    </DialogBody>
+  );
+};
+
+export default ExtraKeysPage;

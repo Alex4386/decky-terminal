@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { test, expect, harnessUrl, calls, sentInput } from './fixtures';
+import { test, expect, harnessUrl, calls, navigations, sentInput } from './fixtures';
 
 const VIEWPORT = { width: 1280, height: 800 };
 
@@ -95,10 +95,10 @@ test('extra keys send the right sequences', async ({ page }) => {
   await key('^C').click();
   await key('Fn').click();
   await key('F1').click();
-  await keys.locator('button:has(svg)').nth(0).click(); // the chevron closes the function row
+  // the chevron (the only icon without a key legend) closes the function row
+  await keys.locator('button:has(svg):not(:has([role=img]))').click();
   await key('Ctrl').click();
-  // the arrows are the first icon buttons in the row, Left first
-  await keys.locator('button:has(svg)').nth(0).click();
+  await key('←').click();
   await expect.poll(() => sentInput(page)).toEqual(['\x03', '\x1bOP', '\x1b[1;5D']);
 });
 
@@ -169,6 +169,23 @@ const typeInTerminal = async (page: Page, text: string) => {
   await page.keyboard.type(text);
 };
 
+test('Ctrl+V pastes with alternate_paste_handler, else sends ^V', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openTerminal(page);
+  await page.evaluate(() => navigator.clipboard.writeText('pasted text'));
+  await page.locator('.xterm-helper-textarea').focus();
+  await page.keyboard.press('Control+v');
+  // longer than the clipboard fallback waits, so a second paste would show up
+  await page.waitForTimeout(300);
+  expect(await sentInput(page)).toEqual(['pasted text']);
+
+  await openTerminal(page, { alternate_paste_handler: false });
+  await page.locator('.xterm-helper-textarea').focus();
+  await page.keyboard.press('Control+v');
+  await page.waitForTimeout(300);
+  expect(await sentInput(page)).toEqual(['\x16']);
+});
+
 test('soft Ctrl and Alt latch for one key, then clear', async ({ page }) => {
   await openTerminal(page, { extra_keys: true });
   const ctrl = page.getByTestId('extra-keys').getByRole('button', { name: 'Ctrl', exact: true });
@@ -194,14 +211,36 @@ test('soft Ctrl and Alt latch for one key, then clear', async ({ page }) => {
   await expect.poll(() => sentInput(page)).toEqual(['\x03', '\x1bx', 'y', 'z']);
 });
 
-test('custom keys from the Extra Keys page show up and send their sequence', async ({ page }) => {
-  // what "extra keys page: add and delete a key" saves
+test('custom keys from before profiles show up and send their sequence', async ({ page }) => {
+  // no extra_keys_profiles yet: custom_keys end the first profile
   await openTerminal(page, { extra_keys: true, custom_keys: [{ label: 'tmux', send: '^B' }, { label: 'ls', send: 'ls\\r' }] });
   const keys = page.getByTestId('extra-keys');
   await expect(keys.getByRole('button', { name: 'q!', exact: true })).toHaveCount(0);
   await keys.getByRole('button', { name: 'ls', exact: true }).click();
   await keys.getByRole('button', { name: 'tmux', exact: true }).click();
   await expect.poll(() => sentInput(page)).toEqual(['ls\r', '\x02']);
+});
+
+test('extra keys show the selected profile and send its keys', async ({ page }) => {
+  // what the Extra Keys page saves
+  await openTerminal(page, {
+    extra_keys: true,
+    extra_keys_profile: 1,
+    extra_keys_profiles: [
+      { name: 'Default', keys: ['esc', 'ctrl+c'] },
+      { name: 'Vim', keys: ['esc', ':', 'alt+x', 'shift+tab', 'f5', 'ctrl+up', 'ctrl', { label: 'wq', send: ':wq\\r' }, { label: 'save', keys: ['ctrl+x', 'ctrl+s', 'up'] }] },
+    ],
+    // not read once there are profiles
+    extra_keys_nano: true,
+    custom_keys: [{ label: 'tmux', send: '^B' }],
+  });
+  const keys = page.getByTestId('extra-keys');
+  await expect(keys.getByRole('button')).toHaveText(['Esc', ':', 'M-x', '', 'F5', '^↑', 'Ctrl', 'wq', 'save']);
+  for (const name of ['Esc', ':', 'M-x', '⇧Tab', 'F5', '^↑', 'wq', 'save']) await keys.getByRole('button', { name, exact: true }).click();
+  // a sticky Ctrl from the profile applies to the next key
+  await keys.getByRole('button', { name: 'Ctrl', exact: true }).click();
+  await typeInTerminal(page, 'c');
+  await expect.poll(() => sentInput(page)).toEqual(['\x1b', ':', '\x1bx', '\x1b[Z', '\x1b[15~', '\x1b[1;5A', ':wq\r', '\x18\x13\x1b[A', '\x03']);
 });
 
 test('fullscreen button gives the terminal more rows, exit gives them back', async ({ page }) => {
@@ -315,49 +354,70 @@ test('menu button sits at the top left, also in fullscreen', async ({ page }) =>
   expect(Math.abs(fullMenu.y - exit.y)).toBeLessThan(1);
 });
 
-test('menu drawer lies over the left of the terminal without resizing it', async ({ page }) => {
+test('menu button is square', async ({ page }) => {
+  await openTerminal(page);
+  const menu = await box(page, 'terminal-menu');
+  expect(menu.width).toBe(menu.height);
+  await page.getByTestId('terminal-fullscreen').click();
+  const fullMenu = await box(page, 'terminal-menu');
+  expect(fullMenu.width).toBe(fullMenu.height);
+});
+
+test('menu drawer slides out over the left edge without resizing the terminal', async ({ page }) => {
   await openTerminal(page);
   const before = { resizes: await resizeCount(page), size: await lastResize(page) };
   await page.getByTestId('terminal-menu').click();
-  const drawer = await box(page, 'terminal-menu-drawer');
-  const terminal = (await measure(page)).box;
-  expect(Math.abs(drawer.x - terminal.left)).toBeLessThan(1);
-  expect(Math.abs(drawer.y - terminal.top)).toBeLessThan(1);
-  expect(Math.abs(drawer.height - terminal.height)).toBeLessThan(1);
-  expect(drawer.width).toBeLessThan(terminal.width / 4);
-  // Ctrl, Alt and Esc come first
-  await expect(page.getByTestId('terminal-menu-drawer').getByRole('button').first()).toHaveText('Ctrl');
-  await expect(page.getByTestId('terminal-menu-drawer').getByRole('button').nth(2)).toHaveText('Esc');
+  const drawer = page.getByTestId('terminal-menu-drawer');
+  await expect(drawer).toHaveAttribute('style', /dt-drawer-in/);
+  // between Steam's header and footer bars, like Steam's main menu
+  await expect.poll(async () => (await box(page, 'terminal-menu-drawer')).x).toBe(0);
+  const rect = await box(page, 'terminal-menu-drawer');
+  expect(rect.y).toBe(40);
+  expect(rect.height).toBe(VIEWPORT.height - 80);
+  expect(rect.width).toBe(240);
+  await expect(drawer).toContainText('Running');
+  await expect(drawer.locator('.dt-current')).toHaveCount(1);
+  await page.waitForTimeout(400);
   await expect(page).toHaveScreenshot('terminal-menu.png');
 
-  await page.getByTestId('terminal-menu').click();
-  await expect(page.getByTestId('terminal-menu-drawer')).toHaveCount(0);
+  await page.mouse.click(VIEWPORT.width - 100, VIEWPORT.height / 2);
+  await expect(drawer).toHaveCount(0);
+  await expect.poll(() => terminalFocused(page)).toBe(true);
   await twoFrames(page);
   expect(await resizeCount(page)).toBe(before.resizes);
   expect(await lastResize(page)).toEqual(before.size);
 });
 
-test('menu drawer keys work with extra keys off and keep the drawer open', async ({ page }) => {
-  await openTerminal(page, { extra_keys: false });
+test('without useParams the page takes the terminal from the path and follows it (#24)', async ({ page }) => {
+  await openTerminal(page, {}, { useparams: 'missing' });
+  await expect(page.locator('h1')).toHaveText('deck@steamdeck: ~');
+  // opened from elsewhere (side panel, bell toast) while this page is showing
+  await page.evaluate(() => {
+    const { backend, navigateToTerminal } = (window as any).__harness;
+    backend.terminals.push({ id: 'term-2', title: 'second', is_started: true, is_completed: false });
+    navigateToTerminal('term-2');
+  });
+  await expect(page.locator('h1')).toHaveText('second');
+  await typeInTerminal(page, 'x');
+  await expect.poll(async () => (await calls(page)).filter(([route]) => route === 'send_terminal_input'))
+    .toEqual([['send_terminal_input', 'term-2', 'x']]);
+});
+
+test('Add Terminal in the menu drawer creates one terminal and opens it', async ({ page }) => {
+  await openTerminal(page);
   await page.getByTestId('terminal-menu').click();
-  const drawer = page.getByTestId('terminal-menu-drawer');
-  await expect(page.getByTestId('extra-keys')).toHaveCount(0);
-  const ctrl = drawer.getByRole('button', { name: 'Ctrl', exact: true });
-  await ctrl.click();
-  await expect(ctrl).toHaveAttribute('style', /background: white/);
-  // focus goes back to the terminal, so the next typed key takes the modifier
-  await expect.poll(() => terminalFocused(page)).toBe(true);
-  await page.keyboard.type('c');
-  await drawer.getByRole('button', { name: 'Esc', exact: true }).click();
-  await expect.poll(() => sentInput(page)).toEqual(['\x03', '\x1b']);
-  await expect(drawer).toBeVisible();
+  await page.getByTestId('terminal-menu-drawer').getByText('Add Terminal').click();
+  await expect.poll(async () => (await calls(page)).filter(([r]) => r === 'create_terminal').length).toBe(1);
+  await expect.poll(() => navigations(page)).toContainEqual(expect.arrayContaining(['Navigate']));
+  await expect(page.getByTestId('terminal-menu-drawer')).toHaveCount(0);
 });
 
 test('B closes the menu drawer and gives focus back to the terminal', async ({ page }) => {
   await openTerminal(page);
   await page.getByTestId('terminal-menu').click();
-  await page.getByTestId('terminal-menu-drawer').getByRole('button', { name: 'Alt', exact: true }).focus();
-  await page.keyboard.press('Escape');
+  // Game Mode delivers B as Escape to the focused row
+  await page.getByTestId('terminal-menu-drawer').locator('.dt-drawer-row').first()
+    .dispatchEvent('keydown', { key: 'Escape', bubbles: true });
   await expect(page.getByTestId('terminal-menu-drawer')).toHaveCount(0);
   await expect.poll(() => terminalFocused(page)).toBe(true);
   expect(await sentInput(page)).toEqual([]);

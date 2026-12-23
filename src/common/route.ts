@@ -1,10 +1,12 @@
 import { Navigation, Router, findModuleExport, findVar, useParams } from "@decky/ui";
-import { Context, createContext, useContext, useRef } from "react";
+import { Context, createContext, useContext, useEffect, useReducer, useRef } from "react";
 
 // @decky/ui derives `useParams` by regex-matching Steam's minified React Router,
 // so it can be `undefined` on some Steam Client builds (see issue #24).
 // Remember the last terminal we navigated to as a fallback for that case.
 let lastTerminalId: string | undefined;
+// Without useParams and the Router context nothing re-renders an open page for the next terminal.
+const openPages = new Set<() => void>();
 
 // Navigation is the stock API on Loader 3 and 4. @decky/ui leaves it empty when its setup
 // fails, so the Steam-internal Router is only a fallback (issue #27).
@@ -17,6 +19,8 @@ export const closeSideMenus = () => nav()?.CloseSideMenus?.();
 export const navigateToTerminal = (id: string) => {
   lastTerminalId = id;
   navigate("/terminals/" + id);
+  // a tick later, so the pages read the new path
+  setTimeout(() => openPages.forEach((update) => update()), 0);
 };
 
 export const parseTerminalIdFromPath = (pathname: string | undefined): string | undefined => {
@@ -50,5 +54,10 @@ export const useTerminalId = (): string | undefined => {
   // `hasUseParams` is constant for the lifetime of the module, so hook order is stable.
   const params = hasUseParams ? (useParams() as { id?: string } | undefined) : undefined;
   const routerPath = useRouterPath();
+  const [, update] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    openPages.add(update);
+    return () => { openPages.delete(update); };
+  }, []);
   return params?.id ?? parseTerminalIdFromPath(routerPath()) ?? parseTerminalIdFromPath(window.location.pathname) ?? lastTerminalId;
 };

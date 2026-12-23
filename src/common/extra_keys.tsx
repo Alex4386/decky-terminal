@@ -1,91 +1,77 @@
 import { Focusable } from "@decky/ui";
-import { CSSProperties, FC, ReactNode, useState } from "react";
+import { FC, Fragment, ReactNode, useState } from "react";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp, FaChevronCircleLeft } from "react-icons/fa";
+import { TbArrowBarToLeft, TbArrowBarToRight } from "react-icons/tb";
 import { IconDialogButton } from "./components";
 import { Config } from "./config";
-import { FUNCTION_KEYS, Modifiers, SHIFT_TAB, decodeKeySequence, parseCustomKeys } from "./keys";
+import { Arrow, FUNCTION_KEYS, Modifiers, ProfileKey, activeProfile, keyLabel, resolveKey } from "./keys";
 
-type Arrow = 'A' | 'B' | 'C' | 'D';
+const ARROW_ICONS: Record<string, ReactNode> = {
+  '←': <FaArrowLeft />, '↑': <FaArrowUp />, '↓': <FaArrowDown />, '→': <FaArrowRight />,
+  // keyboard legends: Tab →|, Shift+Tab |←
+  'Tab': <TbArrowBarToRight size="1.3em" strokeWidth={2.75} />, '⇧Tab': <TbArrowBarToLeft size="1.3em" strokeWidth={2.75} />,
+};
+
+// The label a key shows, with the plain arrows and Tab keys as icons
+export const KeyCap: FC<{ keyId: ProfileKey }> = ({ keyId }) => {
+  const label = keyLabel(keyId);
+  const icon = ARROW_ICONS[label];
+  return icon ? <span role="img" aria-label={label} style={{ display: 'inline-flex', height: '1em', alignItems: 'center', verticalAlign: 'middle' }}>{icon}</span> : <>{label}</>;
+};
+
+// wide labels (PgUp, M-x, custom keys) grow instead of overflowing the 50px key
+export const keyCapStyle = { width: 'auto', minWidth: '50px', whiteSpace: 'nowrap' } as const;
 
 interface Props {
   config: Config;
   modifiers: Modifiers;
   sendKey: (data: string) => void;
-  sendArrow: (direction: Arrow) => void;
+  // cursor keys: encoded with the latched modifiers and DECCKM by the page
+  sendCursor: (direction: Arrow, own: Modifiers) => void;
+  sendSequence: (keys: string[]) => void;
   toggleModifier: (key: keyof Modifiers) => void;
-  // the menu drawer: a column over the left of the terminal, modifiers first, then children
-  drawer?: boolean;
-  children?: ReactNode;
 }
 
-const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendArrow, toggleModifier, drawer = false, children }) => {
+const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendCursor, sendSequence, toggleModifier }) => {
   const [openFunctionRow, setOpenFunctionRow] = useState(false);
-  const customKeys = parseCustomKeys(config.custom_keys);
+  const { keys } = activeProfile(config as unknown as Config & Record<string, unknown>);
 
-  const container: CSSProperties = drawer
-    ? { position: 'absolute', top: 0, bottom: 0, left: 0, zIndex: 1, background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '.5rem', boxSizing: 'border-box', overflowY: 'auto' }
-    : { overflowX: 'scroll', display: 'flex', gap: '1rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' };
-  const group: CSSProperties = drawer
-    ? { display: 'flex', flexDirection: 'column', gap: '.5rem' }
-    : { display: 'flex', justifyContent: 'center', gap: '.5rem' };
-
-  const arrowButtons: [Arrow, JSX.Element][] = [['D', <FaArrowLeft />], ['A', <FaArrowUp />], ['B', <FaArrowDown />], ['C', <FaArrowRight />]];
-
-  const esc = <IconDialogButton key="esc" onClick={() => sendKey('\x1b')}>Esc</IconDialogButton>;
-  const tabKeys = config.extra_keys_tab ? [
-    <IconDialogButton key="tab" onClick={() => sendKey('\t')}>Tab</IconDialogButton>,
-    <IconDialogButton key="shift-tab" onClick={() => sendKey(SHIFT_TAB)}>&#x21e7;Tab</IconDialogButton>,
-  ] : [];
-  const functionKeys = [
-    openFunctionRow &&
-      <div key="f-keys" style={{ ...group, gap: '.25rem' }}>
-        {FUNCTION_KEYS.map((seq, idx) =>
-          <IconDialogButton key={idx} onClick={() => sendKey(seq)}>F{idx + 1}</IconDialogButton>
-        )}
-      </div>,
-    openFunctionRow ?
-      <IconDialogButton key="fn" onClick={() => setOpenFunctionRow(false)}><FaChevronCircleLeft /></IconDialogButton> :
-      <IconDialogButton key="fn" onClick={() => setOpenFunctionRow(true)}>Fn</IconDialogButton>,
-  ];
-  const arrows = arrowButtons.map(([direction, icon]) =>
-    <IconDialogButton key={direction} onClick={() => sendArrow(direction)}>{icon}</IconDialogButton>
-  );
-  const controlKeys = [
-    <IconDialogButton key="^C" onClick={() => sendKey('\x03')}>^C</IconDialogButton>,
-    <IconDialogButton key="^D" onClick={() => sendKey('\x04')}>^D</IconDialogButton>,
-    <IconDialogButton key="^R" onClick={() => sendKey('\x12')}>^R</IconDialogButton>,
-    <IconDialogButton key="^Z" onClick={() => sendKey('\x1a')}>^Z</IconDialogButton>,
-    config.extra_keys_nano && <IconDialogButton key="^O" onClick={() => sendKey('\x0f')}>^O</IconDialogButton>,
-    config.extra_keys_nano && <IconDialogButton key="^X" onClick={() => sendKey('\x18')}>^X</IconDialogButton>,
-  ];
-  const modifierKeys = [
-    <IconDialogButton
-      key="ctrl"
-      onClick={() => toggleModifier('ctrl')}
-      style={modifiers.ctrl ? { background: 'white', color: 'black' } : undefined}
-    >Ctrl</IconDialogButton>,
-    <IconDialogButton
-      key="alt"
-      onClick={() => toggleModifier('alt')}
-      style={modifiers.alt ? { background: 'white', color: 'black' } : undefined}
-    >Alt</IconDialogButton>,
-  ];
-  const custom = customKeys.map((key, idx) =>
-    <IconDialogButton
-      key={idx}
-      onClick={() => sendKey(decodeKeySequence(key.send))}
-      style={{ width: 'auto', minWidth: '50px', whiteSpace: 'nowrap' }}
-    >{key.label}</IconDialogButton>
-  );
-
-  const groups = drawer
-    ? [[...modifierKeys, esc], tabKeys, arrows, controlKeys, functionKeys, custom]
-    : [[esc, ...tabKeys], functionKeys, arrows, controlKeys, modifierKeys, custom];
+  const renderKey = (key: ProfileKey, idx: number) => {
+    const resolved = resolveKey(key);
+    switch (resolved.kind) {
+      case 'modifier':
+        return <IconDialogButton
+          key={idx}
+          onClick={() => toggleModifier(resolved.modifier)}
+          style={{ ...keyCapStyle, ...(modifiers[resolved.modifier] ? { background: 'white', color: 'black' } : {}) }}
+        ><KeyCap keyId={key} /></IconDialogButton>;
+      case 'fn':
+        return <Fragment key={idx}>
+          {openFunctionRow
+            ? <IconDialogButton onClick={() => setOpenFunctionRow(false)}><FaChevronCircleLeft /></IconDialogButton>
+            : <IconDialogButton onClick={() => setOpenFunctionRow(true)}>Fn</IconDialogButton>}
+          {openFunctionRow && FUNCTION_KEYS.map((seq, f) =>
+            <IconDialogButton key={f} onClick={() => sendKey(seq)}>F{f + 1}</IconDialogButton>)}
+        </Fragment>;
+      case 'cursor':
+        return <IconDialogButton
+          key={idx}
+          style={keyCapStyle}
+          onClick={() => sendCursor(resolved.direction, resolved)}
+        ><KeyCap keyId={key} /></IconDialogButton>;
+      case 'sequence':
+        return <IconDialogButton key={idx} style={keyCapStyle} onClick={() => sendSequence(resolved.keys)}><KeyCap keyId={key} /></IconDialogButton>;
+      case 'send':
+        return <IconDialogButton key={idx} style={keyCapStyle} onClick={() => sendKey(resolved.data)}><KeyCap keyId={key} /></IconDialogButton>;
+    }
+  };
 
   return (
-    <Focusable data-testid={drawer ? 'terminal-menu-drawer' : 'extra-keys'} style={container}>
-      {groups.filter((keys) => keys.length > 0).map((keys, idx) => <div key={idx} style={group}>{keys}</div>)}
-      {children && <div style={group}>{children}</div>}
+    <Focusable
+      data-testid="extra-keys"
+      style={{ overflowX: 'scroll', display: 'flex', gap: '.5rem', padding: '.5rem', width: 'fit-content', maxWidth: 'calc(100% - 2rem)', margin: '0 auto' }}
+    >
+      {keys.map(renderKey)}
     </Focusable>
   );
 };

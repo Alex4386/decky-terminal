@@ -17,7 +17,8 @@ test('withDefaults keeps valid values and drops wrong types', () => {
     extra_keys: true,
     font_family: 42,
     font_size: '14',
-    custom_keys: [{ label: 'q', send: ':q\\n' }, { label: 1 }, null],
+    extra_keys_profiles: [{ name: 'Vim', keys: ['esc'] }],
+    extra_keys_profile: 1,
     unknown_key: 1,
   });
   assert.equal(config.default_shell, '/bin/zsh');
@@ -26,9 +27,19 @@ test('withDefaults keeps valid values and drops wrong types', () => {
   assert.equal(config.extra_keys, true);
   assert.equal(config.font_family, '');
   assert.equal(config.font_size, 14);
-  assert.deepEqual(config.custom_keys, [{ label: 'q', send: ':q\\n' }]);
+  assert.deepEqual(config.extra_keys_profiles, [{ name: 'Vim', keys: ['esc'] }]);
+  assert.equal(config.extra_keys_profile, 1);
   assert.equal('unknown_key' in config, false);
   assert.equal(config.open_terminal_on_create, true);
+});
+
+test('withDefaults resets invalid profile fields', () => {
+  for (const extra_keys_profiles of ['x', null, { name: 'a' }]) {
+    assert.deepEqual(withDefaults({ extra_keys_profiles }).extra_keys_profiles, []);
+  }
+  for (const extra_keys_profile of [-1, 1.5, '2', null]) {
+    assert.equal(withDefaults({ extra_keys_profile }).extra_keys_profile, 0);
+  }
 });
 
 test('parsePositiveInt accepts only positive integers', () => {
@@ -64,11 +75,21 @@ test('backend config.get defaults match DEFAULT_CONFIG', async () => {
   const python: Record<string, unknown> = { True: true, False: false, None: null };
   const reads = [...source.matchAll(/config(?:\(\)\))?\.get\("(\w+)"(?:, ([^)]+))?\)/g)];
   assert.ok(reads.length >= 6, 'expected the backend to read its settings with config.get');
+  // settings from before profiles, read only to build the Migrated profile
+  const legacy = /LEGACY_EXTRA_KEYS_SETTINGS = \(([^)]*)\)/.exec(source)![1].match(/\w+/g)!;
   for (const [, key, raw] of reads) {
+    if (legacy.includes(key)) continue;
     assert.ok(key in DEFAULT_CONFIG, `backend reads unknown key ${key}`);
     // a missing default is None, read as "off" (`is True`) or "unset" (default_shell)
     const value = raw === undefined ? null : raw in python ? python[raw] : JSON.parse(raw);
     const expected = DEFAULT_CONFIG[key as keyof typeof DEFAULT_CONFIG];
     assert.ok(value === expected || (value === null && (expected === false || expected === '')), `backend default for ${key}: ${raw} vs ${JSON.stringify(expected)}`);
   }
+});
+
+test('disable_ctrl_v_paste from an existing config turns the paste handler off until it is set', () => {
+  assert.equal(withDefaults({}).alternate_paste_handler, true);
+  assert.equal(withDefaults({ disable_ctrl_v_paste: false }).alternate_paste_handler, true);
+  assert.equal(withDefaults({ disable_ctrl_v_paste: true }).alternate_paste_handler, false);
+  assert.equal(withDefaults({ disable_ctrl_v_paste: true, alternate_paste_handler: true }).alternate_paste_handler, true);
 });

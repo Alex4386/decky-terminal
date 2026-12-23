@@ -12,7 +12,8 @@ const STEAM_PROPS = [
   'onGamepadDirection', 'onGamepadFocus', 'onGamepadBlur', 'onOKButton', 'onCancelButton', 'onSecondaryButton',
   'onOptionsButton', 'onOKActionDescription', 'onCancelActionDescription', 'noFocusRing', 'focusWithinClassName',
   'flow-children', 'focusClassName', 'onActivate', 'onMenuButton', 'onMenuActionDescription', 'bottomSeparator',
-  'highlightOnFocus', 'childrenLayout', 'childrenContainerWidth', 'focusable', 'autoFocus', 'preferredFocus',
+  'highlightOnFocus', 'childrenLayout', 'childrenContainerWidth', 'focusable', 'autoFocus', 'preferredFocus', 'navRef',
+  'onOKActionDescription', 'onSecondaryActionDescription', 'onOptionsActionDescription', 'onMenuActionDescription',
 ];
 const domProps = (props: AnyProps): AnyProps => {
   const out: AnyProps = {};
@@ -94,6 +95,7 @@ export const DialogBody = dialogDiv('DialogBody');
 export const DialogBodyText = dialogDiv('DialogBodyText');
 export const DialogControlsSection = dialogDiv('DialogControlsSection');
 export const DialogControlsSectionHeader = dialogDiv('DialogControlsSectionHeader');
+export const DialogHeader = dialogDiv('DialogHeader');
 
 // Class component like Steam's: Terminal.tsx reads the input through `ref.m_elInput`.
 export class TextField extends Component<AnyProps> {
@@ -172,7 +174,7 @@ export const ConfirmModal = (props: AnyProps) => {
         <div className="DialogFooter">
           <div className="DialogTwoColLayout">
             <button type="button" className={cx('DialogButton _DialogLayout Primary', props.bDestructiveWarning && 'Destructive')}
-              onClick={() => { props.onOK?.(); close(); }}>{props.strOKButtonText ?? 'Confirm'}</button>
+              disabled={props.bOKDisabled} onClick={() => { props.onOK?.(); close(); }}>{props.strOKButtonText ?? 'Confirm'}</button>
             <DialogButton onClick={cancel}>{props.strCancelButtonText ?? 'Cancel'}</DialogButton>
           </div>
         </div>
@@ -180,6 +182,33 @@ export const ConfirmModal = (props: AnyProps) => {
     </div>
   </div>;
 };
+
+// ModalRoot: Steam's modal frame around any content; B (Esc) and the backdrop cancel
+export const ModalRoot = ({ children, onCancel, closeModal, bAllowFullSize }: AnyProps) => {
+  const cancel = () => { onCancel?.(); if (!onCancel) closeModal?.(); };
+  return <div className="ModalPosition" onClick={cancel}>
+    <div className={cx('ModalPosition_Content DialogContent _DialogLayout', bAllowFullSize && 'FullSize')} role="dialog"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } }}>{children}</div>
+  </div>;
+};
+
+// showContextMenu: Steam's popup menu, closed after an item is picked
+let closeMenu: (() => void) | undefined;
+export const showContextMenu = (menu: ReactNode) => {
+  closeMenu?.();
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const Hide = () => { root.unmount(); host.remove(); if (closeMenu === Hide) closeMenu = undefined; };
+  closeMenu = Hide;
+  root.render(<div className="ModalPosition" onClick={Hide}>{menu}</div>);
+  return { Hide, Show: () => {} };
+};
+export const Menu = ({ label, children }: AnyProps) =>
+  <div className="contextmenu_Menu" role="menu" aria-label={label} onClick={(e) => e.stopPropagation()}>{children}</div>;
+export const MenuItem = ({ children, onClick, disabled, tone }: AnyProps) =>
+  <button type="button" role="menuitem" disabled={disabled} className={cx('contextmenu_MenuItem', tone && `contextmenu_${tone}`)}
+    onClick={(e) => { onClick?.(e); closeMenu?.(); }}>{children}</button>;
 
 export const showModal = (modal: ReactNode) => {
   const host = document.body.appendChild(document.createElement('div'));
@@ -220,7 +249,10 @@ export const Router = {
 };
 // ?navigation=missing: @decky/ui leaves Navigation empty when its setup throws
 export const Navigation = query.get('navigation') === 'missing' ? {} : {
-  Navigate: record('Navigate'),
+  Navigate: (path: string) => {
+    record('Navigate')(path);
+    if (NO_USE_PARAMS) history.pushState(null, '', path);
+  },
   NavigateBack: record('NavigateBack'),
   CloseSideMenus: record('CloseSideMenus'),
 };
@@ -228,6 +260,8 @@ export const Navigation = query.get('navigation') === 'missing' ? {} : {
 // No Steam webpack modules here: callers take their fallbacks
 export const findModuleExport = (_filter: unknown): any => undefined;
 export const findVar = (_filter: unknown): any => undefined;
-export const useParams = <T,>(): T => routeParams as T;
+// ?useparams=missing: @decky/ui didn't find Steam's hook (#24); the terminal is in the path instead
+export const NO_USE_PARAMS = query.get('useparams') === 'missing';
+export const useParams = NO_USE_PARAMS ? undefined : <T,>(): T => routeParams as T;
 export const definePlugin = <T,>(fn: T): T => fn;
 

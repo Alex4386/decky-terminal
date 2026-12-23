@@ -1,5 +1,5 @@
 // type-only: node --test can't resolve the extensionless runtime import
-import type { CustomKey } from './keys';
+import type { KeyProfile } from './keys';
 
 // Mirrors config.json, read by the backend with config.get(key, default).
 export interface Config {
@@ -15,10 +15,10 @@ export interface Config {
   disable_virtual_keyboard: boolean;
   handheld_mode: boolean;
   extra_keys: boolean;
-  extra_keys_tab: boolean;
-  extra_keys_nano: boolean;
-  custom_keys: CustomKey[];
-  disable_ctrl_v_paste: boolean;
+  // read by readProfiles() in keys.ts; profiles are checked there
+  extra_keys_profiles: KeyProfile[];
+  extra_keys_profile: number;
+  alternate_paste_handler: boolean;
   open_terminal_on_create: boolean;
   use_display: boolean;
   shift_enter_sends_meta_enter: boolean;
@@ -45,10 +45,9 @@ export const DEFAULT_CONFIG: Config = {
   disable_virtual_keyboard: false,
   handheld_mode: false,
   extra_keys: false,
-  extra_keys_tab: true,
-  extra_keys_nano: false,
-  custom_keys: [],
-  disable_ctrl_v_paste: false,
+  extra_keys_profiles: [],
+  extra_keys_profile: 0,
+  alternate_paste_handler: true,
   open_terminal_on_create: true,
   use_display: false,
   shift_enter_sends_meta_enter: false,
@@ -80,9 +79,9 @@ export const withDefaults = (raw: unknown): Config => {
   }
   config.font_size = parsePositiveInt(src.font_size);
   config.scrollback = parsePositiveInt(src.scrollback) ?? DEFAULT_CONFIG.scrollback;
-  // same check as parseCustomKeys() in keys.ts
-  config.custom_keys = Array.isArray(src.custom_keys)
-    ? src.custom_keys.filter((k) => typeof k?.label === 'string' && typeof k?.send === 'string')
-    : [];
+  config.extra_keys_profiles = Array.isArray(src.extra_keys_profiles) ? src.extra_keys_profiles : [];
+  config.extra_keys_profile = Number.isInteger(src.extra_keys_profile) && (src.extra_keys_profile as number) >= 0 ? src.extra_keys_profile : 0;
+  // the setting before alternate_paste_handler, with the opposite meaning
+  if (typeof src.alternate_paste_handler !== 'boolean' && src.disable_ctrl_v_paste === true) config.alternate_paste_handler = false;
   return config as unknown as Config;
 };

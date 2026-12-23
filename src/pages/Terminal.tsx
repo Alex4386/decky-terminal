@@ -9,14 +9,15 @@ import {
   findVar,
 } from "@decky/ui";
 import { call, addEventListener, removeEventListener } from "@decky/api";
-import { FC, useRef, useState, useEffect } from "react";
+import { FC, useCallback, useRef, useState, useEffect } from "react";
 import { IDisposable, Terminal as XTermTerminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import XTermCSS from "../common/xterm_css";
-import { FaBars, FaCompress, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
+import { FaBars, FaExpand, FaKeyboard, FaTerminal } from "react-icons/fa";
 import ExtraKeys from "../common/extra_keys";
-import { KeyPressTracker, Modifiers, applyModifiers, arrowKey, capturesGamepadKey, isFocusReport, isShiftEnter, keyToSequence } from "../common/keys";
+import TerminalDrawer, { DRAWER_ANIMATION_MS } from "../common/terminal_drawer";
+import { KeyPressTracker, Modifiers, PAD, applyModifiers, arrowKey, capturesGamepadKey, faceButtonSequence, viewLayerSequence, isFocusReport, isShiftEnter, keyToSequence, sequenceData } from "../common/keys";
 import { parseTerminalIdFromPath, useRouterPath, useTerminalId } from "../common/route";
 import { setShownTerminal, clearShownTerminal } from "../common/focus";
 import { Config, DEFAULT_CONFIG, withDefaults } from "../common/config";
@@ -37,6 +38,17 @@ const isKeyboardManagerHook = (v: any) => {
 // findVar (@decky/ui 5, Loader 4) also sees non-exported module variables of the ES-module client
 const useKeyboardManager = (findModuleExport?.(isKeyboardManagerHook) ?? findVar?.(isKeyboardManagerHook)
   ?? (() => undefined)) as () => any;
+
+// Steam's own keyboard state (true while its on-screen keyboard is up, from the plugin's
+// button or Steam+X); Steam-internal, so undefined if a Steam update moves it
+const steamKeyboardVisibility = (): { Value: boolean; Subscribe: (cb: (v: boolean) => void) => { Unsubscribe?: () => void } } | undefined => {
+  try {
+    const visibility = (window as any).SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.VirtualKeyboardManager?.IsShowingVirtualKeyboard;
+    return typeof visibility?.Subscribe === 'function' ? visibility : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 // Steam controller events; capture_input takes them before Steam's focus navigation
 const STEAM_INPUT_EVENTS = ["vgp_onbuttondown", "vgp_onbuttonup", "vgp_ondirection", "vgp_onok", "vgp_oncancel"];
@@ -69,6 +81,8 @@ const Terminal: FC = () => {
   const [loaded, setLoaded] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // kept mounted while the drawer slides out
+  const [menuClosing, setMenuClosing] = useState(false);
   const [title, setTitle] = useState<string | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   const [shellExit, setShellExit] = useState<number | string | null>(null);
@@ -83,6 +97,33 @@ const Terminal: FC = () => {
   const xtermDiv = useRef<HTMLDivElement | null>(null);
   const fakeInputRef = useRef<typeof TextField | null>(null);
   const ioRef = useRef<TerminalIO | null>(null);
+  // listeners attached once call the current render's openKeyboard
+  const openKeyboardRef = useRef<() => void>(() => {});
+  // Steam's navigation node of the terminal box; xterm's textarea isn't one, so without this
+  // Steam has nothing focused: no footer hints, and the next gamepad press only moves its focus
+  const terminalNavRef = useRef<any>(null);
+  // Without a tabindex the box can't take DOM focus itself: Steam's focus sits on it while DOM
+  // focus stays in xterm's textarea (Steam drops its focus once DOM focus leaves the node's element)
+  const boxObserver = useRef<MutationObserver | null>(null);
+  const terminalBoxRef = useCallback((el: HTMLDivElement | null) => {
+    boxObserver.current?.disconnect();
+    boxObserver.current = null;
+    if (!el) return;
+    el.removeAttribute('tabindex');
+    boxObserver.current = new MutationObserver(() => { if (el.hasAttribute('tabindex')) el.removeAttribute('tabindex'); });
+    boxObserver.current.observe(el, { attributes: true, attributeFilter: ['tabindex'] });
+  }, []);
+  const focusTerminal = () => {
+    xtermRef.current?.focus();
+    try {
+      terminalNavRef.current?.TakeFocus?.(true);
+    } catch (e) {
+      console.error('TakeFocus failed', e);
+    }
+  };
+  // window listeners read whether the menu has the gamepad
+  const menuOpenRef = useRef(false);
+  const toggleMenuRef = useRef<() => void>(() => {});
 
   const sendInput = (input: string) => {
     if (!shellEndedRef.current) ioRef.current?.input(input);
@@ -100,6 +141,17 @@ const Terminal: FC = () => {
     if (current.ctrl || current.alt) updateModifiers({ ctrl: false, alt: false });
     sendInput(applyModifiers(data, current));
   };
+
+  // A cursor key from the extra keys, with its own and the latched Ctrl/Alt encoded once
+  const sendCursor = (direction: 'A' | 'B' | 'C' | 'D' | 'H' | 'F', own: Modifiers) => {
+    const current = modifiersRef.current;
+    if (current.ctrl || current.alt) updateModifiers({ ctrl: false, alt: false });
+    const appCursor = xtermRef.current?.modes.applicationCursorKeysMode ?? false;
+    sendInput(applyModifiers(arrowKey(direction, appCursor), { ctrl: own.ctrl || current.ctrl, alt: own.alt || current.alt }));
+  };
+
+  const sendSequence = (keys: string[]) =>
+    sendKey(sequenceData(keys, xtermRef.current?.modes.applicationCursorKeysMode ?? false));
 
   const sendArrow = (direction: 'A' | 'B' | 'C' | 'D') =>
     sendKey(arrowKey(direction, xtermRef.current?.modes.applicationCursorKeysMode ?? false));
@@ -155,7 +207,7 @@ const Terminal: FC = () => {
     setCaptured(on);
     // blur so Steam navigation takes over again
     if (!on && was) xtermRef.current?.blur();
-    else if (on && !keyboardVisibleRef.current) xtermRef.current?.focus();
+    else if (on && !keyboardVisibleRef.current) focusTerminal();
   };
 
   const markShellExited = (code: number | string | undefined) => {
@@ -314,7 +366,7 @@ const Terminal: FC = () => {
 
         // Steam's on-screen keyboard "Paste" button sends Ctrl+V,
         // which xterm.js would otherwise swallow and send as ^V (0x16).
-        if (!localConfig.disable_ctrl_v_paste && e.type === 'keydown' && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'v') {
+        if (localConfig.alternate_paste_handler && e.type === 'keydown' && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'v') {
           pasteFromClipboard(xterm);
           return false;
         }
@@ -347,7 +399,7 @@ const Terminal: FC = () => {
             return;
           }
           // the on-screen keyboard's keys go through xterm as usual
-          if (!capturedRef.current || keyboardVisibleRef.current || ev.isComposing) return;
+          if (!capturedRef.current || keyboardVisibleRef.current || menuOpenRef.current || ev.isComposing) return;
           const seq = localConfig.shift_enter_sends_meta_enter && isShiftEnter(ev)
             ? '\x1b\r'
             : keyToSequence(ev, xterm.modes.applicationCursorKeysMode);
@@ -366,34 +418,87 @@ const Terminal: FC = () => {
         };
 
         let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-        const onGamepad = (ev: Event) => {
-          const detail = (ev as CustomEvent).detail;
-          const key = GAMEPAD_KEYS[detail?.button];
-          if (!key || !capturedRef.current || keyboardVisibleRef.current || !isPageActive()) return;
-          // Steam marks controller events synthesized from a physical keyboard as source 2
-          const fromKeyboard = detail.source === 2;
-          if (!capturesGamepadKey(key, fromKeyboard, localConfig.use_dpad, localConfig.gamepad_ab_keys)) return;
-          ev.preventDefault();
-          ev.stopImmediatePropagation();
-          if (fromKeyboard) {
-            if (ev.type !== 'vgp_onbuttondown') return;
+        // View is a layer while held; a bare tap opens the keyboard
+        let viewHeld = false;
+        let viewUsed = false;
+        // buttons pressed as part of a View combo: their release must not act on its own
+        const layerButtons = new Set<number>();
+        const consume = (ev: Event) => { ev.preventDefault(); ev.stopImmediatePropagation(); };
+        const send = (seq: string) => { if (capturedRef.current && !shellEndedRef.current) xterm.input(seq, true); };
+
+        // fromKeyboard: true/false from a DOM event's source, undefined from Steam's catch-all hook (no source);
+        // keys a physical keyboard also produces are then only sent if no DOM keydown sent them
+        const handleButton = (button: number, phase: 'down' | 'up' | 'other', fromKeyboard: boolean | undefined): boolean => {
+          // with the on-screen keyboard up, the gamepad drives the keyboard, not the terminal
+          if (!capturedRef.current || keyboardVisibleRef.current || menuOpenRef.current || !isPageActive()) return false;
+          // ☰ opens the menu; uncaptured (and with the menu open) Steam delivers it to onMenuButton instead
+          if (button === PAD.MENU) {
+            if (phase === 'down') toggleMenuRef.current();
+            return true;
+          }
+
+          if (fromKeyboard !== true && localConfig.gamepad_ab_keys) {
+            if (button === PAD.VIEW) {
+              if (phase === 'down') { viewHeld = true; viewUsed = false; }
+              else if (phase === 'up' && viewHeld) {
+                viewHeld = false;
+                if (!viewUsed) openKeyboardRef.current();
+              }
+              return true;
+            }
+            const layered = viewHeld ? viewLayerSequence(button, xterm.modes.applicationCursorKeysMode) : undefined;
+            if (layered !== undefined || layerButtons.has(button)) {
+              if (phase === 'down' && layered !== undefined) { viewUsed = true; layerButtons.add(button); send(layered); }
+              else if (phase === 'up') layerButtons.delete(button);
+              return true;
+            }
+            const face = faceButtonSequence(button);
+            if (face !== undefined) {
+              if (phase === 'down') send(face);
+              return true;
+            }
+          }
+
+          const key = GAMEPAD_KEYS[button];
+          if (!key || !capturesGamepadKey(key, fromKeyboard === true, localConfig.use_dpad, localConfig.gamepad_ab_keys)) return false;
+          if (fromKeyboard === true || (fromKeyboard === undefined && key !== 'Escape')) {
+            if (phase !== 'down') return true;
             const notSentYet = presses.deferCheck(key);
             later(() => { if (notSentYet()) emit(key); }, 0);
           } else if (key === 'Escape') {
             // B sends Esc on release; held, it releases capture so B goes Back again
-            if (ev.type === 'vgp_onbuttondown') {
+            if (phase === 'down') {
               if (releaseTimer !== undefined) clearTimeout(releaseTimer);
+              escNotSentYet = fromKeyboard === undefined ? presses.deferCheck(key) : () => true;
               releaseTimer = later(() => { releaseTimer = undefined; setCapture(false); }, RELEASE_HOLD_MS);
-            } else if (ev.type === 'vgp_onbuttonup' && releaseTimer !== undefined) {
+            } else if (phase === 'up' && releaseTimer !== undefined) {
               clearTimeout(releaseTimer);
               timers.delete(releaseTimer);
               releaseTimer = undefined;
-              emit(key);
+              if (escNotSentYet()) emit(key);
             }
-          } else if (ev.type === 'vgp_onbuttondown') {
+          } else if (phase === 'down') {
             emit(key);
           }
+          return true;
         };
+        let escNotSentYet = () => true;
+
+        const onGamepad = (ev: Event) => {
+          const detail = (ev as CustomEvent).detail;
+          if (typeof detail?.button !== 'number') return;
+          const phase = ev.type === 'vgp_onbuttondown' ? 'down' : ev.type === 'vgp_onbuttonup' ? 'up' : 'other';
+          // Steam marks controller events synthesized from a physical keyboard as source 2
+          if (handleButton(detail.button, phase, detail.source === 2)) consume(ev);
+        };
+
+        // Steam only fires the DOM events at its focused node; while xterm's textarea has focus there is
+        // none, and the press moves Steam's focus instead. Its catch-all hook sees every press first.
+        // Steam-internal: if it is gone, the DOM listener below still works once a node has focus.
+        // held buttons repeat (arrows, Backspace), except View and B, whose hold has its own meaning
+        const catchAll = (window as any).FocusNavController?.SetCatchAllGamepadInput?.((button: number, down: boolean, repeat: boolean) =>
+          handleButton(button, !down ? 'up' : repeat && (button === PAD.VIEW || button === PAD.B) ? 'other' : 'down', undefined));
+        if (catchAll?.Unregister) session.disposables.push({ dispose: () => catchAll.Unregister() });
 
         // tapping the terminal captures again after a release
         const onPointer = (ev: PointerEvent) => {
@@ -438,7 +543,7 @@ const Terminal: FC = () => {
       await io.connect();
       if (!session.alive) return;
 
-      xterm.focus();
+      focusTerminal();
       if (localConfig.capture_input) setCapture(true);
       if (fakeInputRef.current) {
         // Steam-internal field of TextField: skip if a Steam update renamed it
@@ -471,7 +576,7 @@ const Terminal: FC = () => {
   const refocusAfterOsk = config?.refocus_after_osk ?? DEFAULT_CONFIG.refocus_after_osk;
   // The on-screen keyboard closing hands focus back to xterm while captured
   useEffect(() => {
-    const visibility = keyboardManager?.IsShowingVirtualKeyboard;
+    const visibility = steamKeyboardVisibility() ?? keyboardManager?.IsShowingVirtualKeyboard;
     if (!visibility?.Subscribe) return;
     keyboardVisibleRef.current = Boolean(visibility.Value);
     let frame: number | undefined;
@@ -483,7 +588,7 @@ const Terminal: FC = () => {
       if (wasVisible && !visible && refocusAfterOsk) {
         frame = requestAnimationFrame(() => {
           frame = undefined;
-          if (capturedRef.current && !keyboardVisibleRef.current && isPageActive()) xtermRef.current?.focus();
+          if (capturedRef.current && !keyboardVisibleRef.current && isPageActive()) focusTerminal();
         });
       }
     });
@@ -531,6 +636,8 @@ const Terminal: FC = () => {
     }
   }
 
+  openKeyboardRef.current = openKeyboard;
+
   const updateModifiers = (next: Modifiers) => {
     modifiersRef.current = next;
     setModifiers(next);
@@ -543,7 +650,7 @@ const Terminal: FC = () => {
 
   const setFocusToTerminal = () => {
     setTimeout(() => {
-      xtermRef.current?.focus()
+      focusTerminal();
     }, 100)
   }
 
@@ -551,13 +658,21 @@ const Terminal: FC = () => {
     if (!shellEndedRef.current) setFullScreen(true);
   }
 
-  const closeMenu = () => {
-    setMenuOpen(false);
-    setFocusToTerminal();
+  // refocus = false when the menu leaves this page (another terminal, Settings)
+  const closeMenu = (refocus = true) => {
+    if (!menuOpen || menuClosing) return;
+    setMenuClosing(true);
+    setTimeout(() => {
+      menuOpenRef.current = false;
+      setMenuOpen(false);
+      setMenuClosing(false);
+    }, DRAWER_ANIMATION_MS);
+    if (refocus) setFocusToTerminal();
   }
 
   const gamepadHandler = (evt: GamepadEvent) => {
-    if (config?.use_dpad) {
+    // with the on-screen keyboard up, the D-pad moves on the keyboard
+    if (config?.use_dpad && !keyboardVisibleRef.current && !menuOpenRef.current) {
       evt.preventDefault();
 
       let direction: 'A' | 'B' | 'C' | 'D' | undefined = undefined;
@@ -606,31 +721,51 @@ const Terminal: FC = () => {
     <DialogButton style={{ minWidth: '1rem' }} onClick={setFocusToTerminal}><FaTerminal /></DialogButton>;
 
   // top-left, where the on-screen keyboard never covers it
-  const toggleMenu = () => menuOpen ? closeMenu() : setMenuOpen(true);
-  const menuButton = fullScreen
-    ? <DialogButton data-testid="terminal-menu" style={{ minWidth: '1rem', width: 'auto', minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={toggleMenu}><FaBars /></DialogButton>
-    : <div style={{ fontSize: '1.5rem', flexShrink: 0 }}>
-        <DialogButton data-testid="terminal-menu" style={{ minWidth: '1rem' }} onClick={toggleMenu}><FaBars /></DialogButton>
-      </div>;
+  const toggleMenu = () => {
+    if (menuOpen) return closeMenu();
+    menuOpenRef.current = true;
+    setMenuOpen(true);
+  };
+  toggleMenuRef.current = toggleMenu;
+  const menuButton = <DialogButton
+    data-testid="terminal-menu"
+    style={fullScreen
+      ? { minWidth: 0, width: '28px', minHeight: '28px', height: '28px', padding: 0, fontSize: '12px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }
+      : { minWidth: 0, width: '40px', height: '40px', padding: 0, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+    onClick={toggleMenu}
+  ><FaBars /></DialogButton>;
 
   const ModifiedTextField = TextField as any;
   return (
-    <Focusable noFocusRing={true} onGamepadDirection={gamepadHandler} onCancelButton={menuOpen ? closeMenu : undefined} style={{ margin: 0, padding: 0, paddingTop: "2.5rem", color: "white", width: '100vw' }}>
+    <Focusable
+      noFocusRing={true}
+      onGamepadDirection={gamepadHandler}
+      onCancelButton={menuOpen ? () => closeMenu() : undefined}
+      // Steam's footer: ☰ opens the menu; while captured, the face buttons are terminal keys
+      onMenuButton={toggleMenu}
+      onMenuActionDescription="Menu"
+      {...(captured && config?.gamepad_ab_keys && !menuOpen ? {
+        onOKActionDescription: 'Enter',
+        onCancelActionDescription: 'Esc',
+        onSecondaryActionDescription: 'Backspace',
+        onOptionsActionDescription: 'Space',
+      } : {})}
+      style={{ margin: 0, padding: 0, paddingTop: "2.5rem", color: "white", width: '100vw' }}>
       <div style={{padding: fullScreen ? "0" : "0 1rem", }}>
         <XTermCSS />
         {
-          (!fullScreen) ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem'}}>
+          (!fullScreen) ? <Focusable flow-children="horizontal" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem'}}>
             {menuButton}
             <h1 style={{ margin: '1rem 0', whiteSpace: 'nowrap', overflowX: 'hidden', textOverflow: 'ellipsis', flexGrow: 1 }}>
               {title}
               {shellExit !== null && <span role="status" className={quickAccessControlsClasses.Label}> Shell exited ({shellExit})</span>}
             </h1>
-            <Focusable style={{ fontSize: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
+            <div style={{ fontSize: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
               {captureButton}
               {keyboardButton}
               <DialogButton data-testid="terminal-fullscreen" style={{ minWidth: '1rem' }} onClick={startFullScreen}><FaExpand /></DialogButton>
-            </Focusable>
-          </div> : <Focusable style={{ display: 'flex', gap: '0.5rem' }}>
+            </div>
+          </Focusable> : <Focusable style={{ display: 'flex', gap: '0.5rem' }}>
             {menuButton}
             <DialogButton style={{ minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={() => setFullScreen(false)}>Exit fullscreen</DialogButton>
             {captureButton}
@@ -642,29 +777,29 @@ const Terminal: FC = () => {
           <DialogButton style={{ visibility: 'hidden', zIndex: -10, position: 'absolute' }} onClick={setFocusToTerminal}></DialogButton> :
             <ModifiedTextField ref={fakeInputRef} disabled={config?.disable_virtual_keyboard ?? false} style={{ display: 'none' }} onClick={setFocusToTerminal} />
         }
-        {/* the menu lies over the terminal, so opening it never resizes the terminal */}
         <div style={{ position: 'relative' }}>
-          <Focusable onClick={openKeyboard} style={{boxSizing: 'content-box', overflow: 'hidden'}}>
+          {/* a node Steam can focus (it has no focusable children of its own), and the page's initial focus */}
+          <Focusable
+            ref={terminalBoxRef}
+            onClick={openKeyboard}
+            noFocusRing
+            // reached with the d-pad: typing goes to xterm
+            {...{ navRef: terminalNavRef, focusable: true, autoFocus: true, onGamepadFocus: () => xtermRef.current?.focus() }}
+            style={{boxSizing: 'content-box', overflow: 'hidden'}}>
             <div ref={xtermDiv} style={{ width: '100%', maxWidth: '100vw', margin: 0, background: '#000', padding: 0, height: terminalHeight }}></div>
           </Focusable>
-          {config && menuOpen && <ExtraKeys
-            drawer
-            config={config}
-            modifiers={modifiers}
-            sendKey={sendKey}
-            sendArrow={sendArrow}
-            toggleModifier={toggleModifier}>
-            {keyboardButton}
-            {fullScreen
-              ? <DialogButton style={{ minWidth: '1rem' }} onClick={() => setFullScreen(false)}><FaCompress /></DialogButton>
-              : <DialogButton style={{ minWidth: '1rem' }} onClick={startFullScreen}><FaExpand /></DialogButton>}
-          </ExtraKeys>}
+          {menuOpen && <TerminalDrawer
+            id={id}
+            size={xtermRef.current ? { cols: xtermRef.current.cols, rows: xtermRef.current.rows } : undefined}
+            closing={menuClosing}
+            onClose={closeMenu} />}
         </div>
         {config && extraKeysShown(config, fullScreen) && <ExtraKeys
           config={config}
           modifiers={modifiers}
           sendKey={sendKey}
-          sendArrow={sendArrow}
+          sendCursor={sendCursor}
+          sendSequence={sendSequence}
           toggleModifier={toggleModifier} />}
 
         {

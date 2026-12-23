@@ -1,15 +1,23 @@
 import { call } from "@decky/api";
 import {
     ConfirmModal, DialogBody, DialogButton, DialogControlsSection, DialogControlsSectionHeader,
-    DropdownItem, SteamSpinner, TextField, ToggleField, showModal,
+    Dropdown, DropdownItem, Field, Focusable, SteamSpinner, TextField, ToggleField, showModal,
   } from "@decky/ui";
 import { FC, useEffect, useRef, useState } from "react";
+import { FaMinus, FaPlus } from "react-icons/fa";
 import { Config, parsePositiveInt, withDefaults } from "../../common/config";
 import { ROWS, Row, SETTINGS_GROUPS } from "../../common/settings_rows";
+
+// xterm's own default size, shown until the user picks one
+const DEFAULT_FONT_SIZE = 15;
+const MIN_FONT_SIZE = 6;
+const MAX_FONT_SIZE = 48;
+const stepper = { minWidth: 0, width: '40px', height: '40px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
 const SettingsPage: FC = () => {
     const [config, setConfig] = useState<Config | null>(null);
     const [shells, setShells] = useState<string[]>([]);
+    const [fonts, setFonts] = useState<string[]>([]);
     const pendingRef = useRef<Partial<Config>>({});
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -44,6 +52,8 @@ const SettingsPage: FC = () => {
             }
         })();
 
+        call<[], string[]>("get_fonts").then(setFonts).catch(() => setFonts([]));
+
         return flush;
     }, []);
 
@@ -51,7 +61,7 @@ const SettingsPage: FC = () => {
         showModal(
             <ConfirmModal
                 strTitle="Reset to defaults"
-                strDescription="This resets every Decky Terminal setting, including custom keys."
+                strDescription="This resets every Decky Terminal setting, including extra keys profiles."
                 strOKButtonText="Reset"
                 bDestructiveWarning={true}
                 onOK={async () => {
@@ -83,21 +93,38 @@ const SettingsPage: FC = () => {
                         { label: 'Login shell', data: '' },
                         ...shells.map((n) => ({ label: n, data: n })),
                     ]} />;
-            case 'text':
-                return <TextField
-                    key={row.key}
-                    label={row.label}
-                    description={row.description}
-                    value={config[row.key]}
-                    onChange={(e) => update({ [row.key]: e.target.value }, true)} />;
+            case 'font': {
+                const size = config.font_size ?? DEFAULT_FONT_SIZE;
+                const step = (delta: number) =>
+                    update({ font_size: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size + delta)) });
+                return <Field key={row.key} label={row.label} description={row.description} childrenContainerWidth="max">
+                    <Focusable flow-children="horizontal" style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                        <div style={{ flexGrow: 1, minWidth: 0 }}>
+                            <Dropdown
+                                selectedOption={config.font_family}
+                                onChange={(e) => update({ font_family: e.data })}
+                                rgOptions={[
+                                    { label: 'Default', data: '' },
+                                    // a font typed into config.json before the list existed stays selectable
+                                    ...(config.font_family && !fonts.includes(config.font_family) ? [config.font_family] : []),
+                                    ...fonts,
+                                ].map((f) => typeof f === 'string' ? { label: f, data: f } : f)} />
+                        </div>
+                        <DialogButton data-testid="font-size-down" style={stepper} disabled={size <= MIN_FONT_SIZE} onClick={() => step(-1)}><FaMinus /></DialogButton>
+                        <div data-testid="font-size" style={{ minWidth: '2.5rem', textAlign: 'center' }}>{size}</div>
+                        <DialogButton data-testid="font-size-up" style={stepper} disabled={size >= MAX_FONT_SIZE} onClick={() => step(1)}><FaPlus /></DialogButton>
+                    </Focusable>
+                </Field>;
+            }
             case 'number':
-                return <TextField
-                    key={row.key}
-                    label={row.label}
-                    description={row.description}
-                    mustBeNumeric={true}
-                    value={config[row.key]?.toString() ?? ""}
-                    onChange={(e) => update({ [row.key]: parsePositiveInt(e.target.value) }, true)} />;
+                return <Field key={row.key} label={row.label} description={row.description}>
+                    <div style={{ width: '160px' }}>
+                        <TextField
+                            mustBeNumeric={true}
+                            value={config[row.key]?.toString() ?? ""}
+                            onChange={(e) => update({ [row.key]: parsePositiveInt(e.target.value) } as Partial<Config>, true)} />
+                    </div>
+                </Field>;
         }
     };
 
@@ -110,7 +137,11 @@ const SettingsPage: FC = () => {
                     {ROWS.filter((row) => row.group === group.id).map((row) => renderRow(row, config))}
                 </DialogControlsSection>
             )}
-            <DialogButton onClick={resetToDefaults}>Reset to defaults</DialogButton>
+            <DialogControlsSection>
+                <Field label="Reset to Defaults">
+                    <DialogButton style={{ width: '160px', minWidth: '160px' }} onClick={resetToDefaults}>Reset</DialogButton>
+                </Field>
+            </DialogControlsSection>
         </DialogBody>
     );
   };

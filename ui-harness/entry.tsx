@@ -2,12 +2,14 @@
 //   ?page=settings|extrakeys|acknowledgement|terminal|panel
 //   &config=<url-encoded JSON merged into config.json>
 //   &terminal=running|exited|missing   (page=terminal)
+//   &useparams=missing                (page=terminal: @decky/ui without useParams)
 //   &fullscreen=1                      (page=terminal: press the fullscreen button once loaded)
 import "./globals";
 import { createRoot } from "react-dom/client";
 import { backend, emit, harness } from "./mocks/decky-api";
-import { DialogButton, Focusable, setInitialSidebarPage, setRouteParams, staticClasses } from "./mocks/decky-ui";
+import { DialogButton, Focusable, NO_USE_PARAMS, setInitialSidebarPage, setRouteParams, staticClasses } from "./mocks/decky-ui";
 import { FaArrowLeft } from "react-icons/fa";
+import { navigateToTerminal } from "../src/common/route";
 import Settings from "../src/pages/Settings";
 import Terminal from "../src/pages/Terminal";
 import SidePanel, { TitleView } from "../src/panel";
@@ -18,7 +20,8 @@ const page = params.get('page') ?? 'settings';
 // Fixed fonts for the terminal so glyph widths don't depend on what the machine prefers (see docs/TESTING.md)
 backend.config = {
   font_family: 'DejaVu Sans Mono, WenQuanYi Zen Hei Mono, Noto Color Emoji',
-  custom_keys: page === 'extrakeys' ? [{ label: 'q!', send: ':q!\\r' }, { label: 'tmux', send: '^B' }] : [],
+  // a config from before profiles: its keys must turn into the first profile
+  ...(page === 'extrakeys' ? { custom_keys: [{ label: 'q!', send: ':q!\\r' }, { label: 'tmux', send: '^B' }] } : {}),
   ...JSON.parse(params.get('config') ?? '{}'),
 };
 
@@ -32,6 +35,7 @@ backend.terminals = page === 'panel'
     { id: 'term-1', title: 'deck@steamdeck: ~', is_started: true, is_completed: state === 'exited', ...(state === 'exited' ? { exitcode: 0 } : {}) },
   ];
 setRouteParams({ id: 'term-1' });
+if (NO_USE_PARAMS) history.replaceState(null, '', '/terminals/term-1');
 setInitialSidebarPage(page === 'extrakeys' ? 1 : page === 'acknowledgement' ? 2 : 0);
 document.body.dataset.page = page;
 
@@ -50,7 +54,7 @@ const view = page === 'terminal' ? <Terminal />
     : <Settings />;
 
 // backend: tests change terminals/config mid-run (e.g. remove the open terminal)
-(window as any).__harness = Object.assign(harness, { emit, backend });
+(window as any).__harness = Object.assign(harness, { emit, backend, navigateToTerminal });
 createRoot(document.getElementById('root')!).render(view);
 harness.ready = true;
 

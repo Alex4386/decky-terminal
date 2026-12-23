@@ -110,3 +110,11 @@ body[data-page="panel"] #root { min-height: 100vh; background: #0e141b99; }
   position: fixed; top: 0; right: 0; bottom: 0; width: 354px; box-sizing: border-box; overflow-y: auto;
   padding: 48px 16px 56px; background: #23262e; box-shadow: -4px 0 16px #0008;
 }
+
+/* ModalRoot with bAllowFullSize and Steam's context menu */
+.ModalPosition_Content.DialogContent { box-sizing: border-box; padding: 24px 32px; background: linear-gradient(#2c3039, #23262e); box-shadow: 0 0 24px #000; max-width: 95vw; }
+.contextmenu_Menu { display: flex; flex-direction: column; min-width: 220px; padding: 4px 0; background: #3d4450; box-shadow: 0 0 12px #000; }
+.contextmenu_MenuItem { padding: 10px 24px; border: none; background: none; color: #fff; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.contextmenu_MenuItem:hover, .contextmenu_MenuItem:focus-visible { background: #fff; color: #0e141b; outline: none; }
+.contextmenu_MenuItem:disabled { color: #ffffff4d; cursor: default; background: none; }
+.contextmenu_destructive { color: #ff6a50; }
