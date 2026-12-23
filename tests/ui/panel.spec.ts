@@ -56,6 +56,21 @@ test('side panel: falls back to Router when Navigation is empty', async ({ page 
   await expect.poll(() => navigations(page)).toEqual([['Router.Navigate', '/terminals/term-3'], ['Router.CloseSideMenus']]);
 });
 
+// #27: a backend that failed to start never answers
+test('side panel: Add Terminal reports a backend that does not respond', async ({ page, errors }) => {
+  await page.clock.install();
+  await page.goto(harnessUrl('panel'));
+  await expect(page.getByRole('button', { name: 'bash', exact: true })).toBeVisible();
+  await page.evaluate(() => (window as any).__harness.backend.hanging.push('create_terminal'));
+  await page.getByRole('button', { name: 'Add Terminal' }).click();
+  await page.clock.runFor(11000);
+  await expect.poll(() => page.evaluate(() => (window as any).__harness.toasts)).toEqual([
+    { title: 'Decky Terminal', body: 'Could not add a terminal: the plugin backend is not responding' },
+  ]);
+  expect(errors).toEqual([expect.stringContaining('add a terminal failed')]);
+  errors.length = 0;
+});
+
 test('side panel: a failing Add Terminal shows a toast', async ({ page, errors }) => {
   await page.goto(harnessUrl('panel'));
   await page.evaluate(() => (window as any).__harness.backend.failing.push('create_terminal'));

@@ -3,17 +3,20 @@ import codecs
 import errno
 import fcntl
 import os
-import pty
 import re
 import signal
 import struct
-import termios
 import time
 from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
 import decky
 
 from .tmux import Tmux
+
+# ioctls (same on x86_64 and aarch64). Not from termios: Decky Loader's binary doesn't bundle
+# it, nor pty and tty, and the system's Python can be another version (#27)
+TIOCSCTTY = 0x540E
+TIOCSWINSZ = 0x5414
 
 READ_CHUNK = 65536
 READ_BUDGET = 262144
@@ -241,13 +244,13 @@ class Terminal:
         self._tasks.append(asyncio.ensure_future(self._sender()))
 
     async def _spawn(self):
-        master_fd, slave_fd = pty.openpty()
+        master_fd, slave_fd = os.openpty()
         try:
             self._set_winsize(master_fd, self.rows, self.cols)
 
             def preexec():
                 os.setsid()
-                fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+                fcntl.ioctl(0, TIOCSCTTY, 0)
 
             argv = self.tmux.attach_command(self.id) if self.persistent else self.command
             self.process = await asyncio.create_subprocess_exec(
@@ -369,7 +372,7 @@ class Terminal:
     # SIZE =================================================
     @staticmethod
     def _set_winsize(fd: int, rows: int, cols: int):
-        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        fcntl.ioctl(fd, TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
     async def change_window_size(self, rows: int, cols: int):
         self._page_size = (rows, cols)

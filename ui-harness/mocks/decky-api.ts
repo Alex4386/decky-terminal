@@ -25,8 +25,11 @@ export const backend = {
   config: {} as Record<string, unknown>,
   terminals: [] as FakeTerminal[],
   shells: ['/bin/bash', '/usr/bin/zsh', '/usr/bin/fish'],
+  fonts: ['DejaVu Sans Mono', 'Hack', 'Noto Sans Mono'],
   // routes that reject, as if the backend raised
   failing: [] as string[],
+  // routes that never answer, as if the backend didn't start
+  hanging: [] as string[],
 };
 
 const ESC = '\x1b';
@@ -71,11 +74,35 @@ const serialize = ({ id: _id, ...rest }: FakeTerminal) => ({ ...rest });
 // backend events arrive after the call that triggered them returns
 const later = (fn: () => void) => setTimeout(fn, 0);
 
+// Same as DeckyTerminal._add_extra_keys_profiles: once, Default for every config, plus
+// Migrated (made active) for a config from before profiles that has extra-keys settings
+const addExtraKeysProfiles = (config: Record<string, unknown>) => {
+  if ('extra_keys_profiles' in config) return;
+  const profiles: { name: string; keys: unknown[] }[] = [{ name: 'Default', keys: ['esc', 'tab', 'ctrl', 'alt', 'left', 'up', 'down', 'right'] }];
+  let active = 0;
+  if (['extra_keys', 'extra_keys_tab', 'extra_keys_nano', 'custom_keys'].some((k) => k in config)) {
+    const custom = Array.isArray(config.custom_keys)
+      ? config.custom_keys.filter((k) => typeof k?.label === 'string' && typeof k?.send === 'string') : [];
+    profiles.push({
+      name: 'Migrated',
+      keys: [
+        'esc', ...(config.extra_keys_tab === false ? [] : ['tab', 'shift+tab']),
+        'fn', 'left', 'up', 'down', 'right', 'ctrl+c', 'ctrl+d', 'ctrl+r', 'ctrl+z',
+        ...(config.extra_keys_nano === true ? ['ctrl+o', 'ctrl+x'] : []), 'ctrl', 'alt', ...custom,
+      ],
+    });
+    active = 1;
+  }
+  config.extra_keys_profiles = profiles;
+  config.extra_keys_profile = active;
+};
+
 const ROUTES: Record<string, (...args: any[]) => unknown> = {
-  get_config: () => structuredClone(backend.config),
+  get_config: () => { addExtraKeysProfiles(backend.config); return structuredClone(backend.config); },
   append_config: (patch: Record<string, unknown>) => { Object.assign(backend.config, patch); return true; },
   reset_config: () => { backend.config = {}; return true; },
   get_shells: () => [...backend.shells],
+  get_fonts: () => [...backend.fonts],
   get_terminals: () => backend.terminals.map((t) => ({ ...serialize(t), id: t.id })),
   get_terminal: (id: string) => { const t = find(id); return t ? serialize(t) : null; },
   create_terminal: () => {
@@ -107,6 +134,7 @@ export const call = async <Args extends any[] = [], Return = void>(route: string
   // an unknown route fails loudly, like a typo against the real backend
   if (!handler) throw new Error(`fake backend: no route ${route}`);
   if (backend.failing.includes(route)) throw new Error(`fake backend: ${route} failed`);
+  if (backend.hanging.includes(route)) return new Promise<Return>(() => {});
   return handler(...args) as Return;
 };
 

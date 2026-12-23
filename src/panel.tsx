@@ -8,7 +8,7 @@ import {
 } from "@decky/ui";
 import { useEffect, useState, FC } from "react";
 import { FaCog, FaPlus, FaTimesCircle } from "react-icons/fa";
-import { call, toaster } from "@decky/api";
+import { addEventListener, call, removeEventListener, toaster } from "@decky/api";
 import { IconDialogButton } from "./common/components";
 import { closeSideMenus, navigate, navigateToTerminal } from "./common/route";
 import { withDefaults } from "./common/config";
@@ -27,6 +27,8 @@ interface TerminalResult {
   title?: string;
   external?: boolean;
 }
+
+const BACKEND_TIMEOUT_MS = 10000;
 
 const SidePanel: FC = ({}) => {
   // 
@@ -59,7 +61,11 @@ const SidePanel: FC = ({}) => {
 
   const createTerminal = async () => {
     try {
-      const id = await call<[], string | null>("create_terminal");
+      // a call to a backend that didn't start is never answered (#27)
+      const id = await Promise.race([
+        call<[], string | null>("create_terminal"),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("the plugin backend is not responding")), BACKEND_TIMEOUT_MS)),
+      ]);
       if (!id) return;
 
       // refresh either way: the panel stays mounted, so the list would be stale on next open
@@ -87,6 +93,9 @@ const SidePanel: FC = ({}) => {
 
   useEffect(() => {
     getTerminals();
+    // opened, shared or closed through the terminal API
+    addEventListener("terminals_changed", getTerminals);
+    return () => removeEventListener("terminals_changed", getTerminals);
   }, []);
 
   return <>
