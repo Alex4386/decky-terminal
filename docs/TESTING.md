@@ -69,6 +69,9 @@ uploads the zip as the artifact `decky-terminal-<short sha>`.
 `.github/workflows/ui.yml` runs the UI tests below on pull requests and on pushes
 to `main`. It fails when a screenshot differs from its baseline.
 
+`.github/workflows/steam.yml` takes the Steam screenshots below on pull requests and
+on pushes to `main`, and posts them as a comment on the pull request.
+
 `.github/workflows/release.yml` runs on `v*.*.*` tags. It fails unless the tag
 is `v` + the `package.json` version, runs both workflows, and publishes
 a GitHub release with `decky-terminal.zip`. Versions with a `-` suffix
@@ -200,7 +203,34 @@ for how it really looks and feels. Only a device can check:
 - real Steam routing (`useParams`, the Router context), bell toasts, sleep and
   resume, and a resolution change when docked.
 
-**Real Steam screenshots** (manual, on a device, not CI):
+### Steam screenshots
+
+`scripts/steam-screens.mjs` runs the plugin in real Steam: Game Mode at 1280x800 in a
+container (`tests/steam/`), without a GPU or a sign-in, with the latest released Decky
+Loader. It opens each screen of the plugin and takes a picture. It needs Docker, about
+4 GB of disk and a CPU with AVX2 (Decky Loader's binary uses it).
+
+```sh
+pnpm build-zip
+scripts/build-zip-at.sh main base.zip   # what to compare with
+node scripts/steam-screens.mjs --base base.zip --head out/decky-terminal.zip
+node scripts/steam-compare.mjs out/steam-screens
+```
+
+- It fails when the plugin's backend doesn't start (#27) or a screen can't be opened. A
+  screen that looks different doesn't fail; look at the comment.
+- `--loader v3.2.10` uses another Decky Loader, `--keep` leaves Steam running for the next run.
+- Both builds run in the same Steam, so an update of Steam doesn't show up as a change.
+- A new screen goes in `SCREENS`. The top bar, process ids and the blinking cursor are
+  hidden, because they differ every time.
+
+In CI the comment has the pictures before and after, and where they differ, and is
+updated on every push. The pictures are on the `ci-screenshots` branch, which only has the
+latest ones of each pull request. Pull requests from forks can't write there: their
+pictures are in the `steam-screenshots` artifact. Not covered: the on-screen keyboard, a
+physical controller, touch, and SteamOS itself.
+
+**Screenshots of a device** (manual, not CI):
 `scripts/steam-screenshot.mjs` talks to Steam's CEF remote debugger (enable
 Decky > Developer > Allow Remote CEF Debugging) with Node 22+ and no
 dependencies. It navigates with Decky's `DFL.Router` in `SharedJSContext`,
