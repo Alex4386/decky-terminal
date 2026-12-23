@@ -127,7 +127,7 @@ pnpm ui:build && pnpm ui:serve     # http://127.0.0.1:4173/
 
 | URL parameter | Values |
 |---|---|
-| `page` | `settings` (default), `extrakeys`, `acknowledgement`, `terminal`, `panel` |
+| `page` | `settings` (default), `extrakeys`, `terminal`, `panel` |
 | `config` | URL-encoded JSON merged into `config.json`, e.g. `{"extra_keys":true,"handheld_mode":true}` |
 | `terminal` | `running` (default), `exited`, `missing` |
 | `fullscreen` | `1` presses the fullscreen button once the terminal is connected |
@@ -142,7 +142,7 @@ error.
 |---|---|
 | `settings.spec.ts` | The section headers in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description and control; a toggle, the shell dropdown and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; they save once, debounced, and right away when leaving the page); the font dropdown lists `get_fonts` after Default and keeps a font that isn't installed; the font size buttons step and stop at 6 and 48; Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: old extra keys settings become the first profile, the toggle, a key's menu moves and removes it, the Add Key picker (Ctrl turns `c` into ^C, a typed key is added, Esc cancels), a custom key records on-screen and typed keys, takes a label and opens again with Edit, a new profile starts empty, duplicate, rename, switch and delete profiles, saved profiles load as saved |
 | `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one navigates, then closes the side menu; Add Terminal calls `create_terminal`, lists it and opens it through `Navigation` (#27; stays in the panel with `open_terminal_on_create` off); with `Navigation` empty it falls back to `Router`; a failing `create_terminal`, or one that is never answered, shows a toast; removing a terminal drops it from the list; the title-bar cog opens settings |
-| `terminal.spec.ts` | Default page; extra keys bottom row; square menu button at the top left (also in fullscreen), the menu drawer over the left of the terminal with the terminal's status and no resize when it opens or closes, Add Terminal in the drawer creates and opens one terminal, B (Esc in the mock) closes it and focus goes back to the terminal; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden from old settings; custom keys from old settings show up and send their sequence; the selected profile's keys show up and send; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
+| `terminal.spec.ts` | Default page; extra keys bottom row; square menu button at the top left (also in fullscreen), the menu drawer over the left of the terminal with the terminal's status and no resize when it opens or closes, Add Terminal in the drawer creates and opens one terminal, B (Esc in the mock) closes it and focus goes back to the terminal; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden from old settings; custom keys from old settings show up and send their sequence; the selected profile's keys show up and send; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input with Ctrl+Shift+F10 and tapping the terminal; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
 Layout checks on each terminal scenario: the terminal box is inside the
 viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row
@@ -356,13 +356,12 @@ With a USB or Bluetooth keyboard:
 ### Captured input (`capture_input`, `gamepad_ab_keys`, experimental)
 
 - [ ] With focus on a header button, physical arrows, Tab, Esc go to the terminal in vim/htop/less, in both cursor modes, each key once (no doubles, also when the controller event arrives a tick after the keydown).
-- [ ] Ctrl+Shift+F10 and the status button release and re-capture; tapping the terminal captures again.
+- [ ] Ctrl+Shift+F10 releases and captures again; tapping the terminal captures again.
 - [ ] Capture does nothing on other pages or after going Back; the console doesn't show "Steam router state unavailable; using page visibility for capture_input".
 - [ ] The OSK's Enter and Backspace work while captured; the terminal gets focus back when it closes.
 - [ ] With the QAM or Steam menu open over the terminal, the d-pad, A and a physical keyboard move through the menu, not into the terminal.
 - [ ] `use_dpad` on: captured and released, one arrow per press.
 - [ ] A shell exit releases capture.
-- [ ] The header and fullscreen header with the status button look right; the status text stays on one line.
 - [ ] `gamepad_ab_keys` on: A sends Enter, short B sends Esc, holding B for 0.7 s releases and then B goes Back (holding B doesn't auto-repeat and restart the timer). Steam and QAM buttons always work. Known: A can't press on-screen buttons while captured; touch works.
 
 ### Persistent sessions (`persistent_sessions`, experimental)

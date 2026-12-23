@@ -2,7 +2,6 @@ import {
   SidebarNavigation,
 } from "@decky/ui";
 import { FC } from "react";
-import AcknowledgementPage from "./settings/AcknowledgementPage";
 import SettingsPage from "./settings/SettingsPage";
 import ExtraKeysPage from "./settings/ExtraKeysPage";
 
@@ -20,10 +19,6 @@ const Settings: FC = () => {
         {
           title: "Extra Keys",
           content: <ExtraKeysPage />
-        },
-        {
-          title: "Acknowledgement",
-          content: <AcknowledgementPage />
         }
       ]}
     />

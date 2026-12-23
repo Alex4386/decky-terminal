@@ -322,18 +322,22 @@ test('terminal removed from the side panel while open', async ({ page }) => {
   expect(await sentInput(page)).toEqual(['a']);
 });
 
-test('Capture Terminal Input: status button and Ctrl+Shift+F10 toggle capture', async ({ page }) => {
+test('Capture Terminal Input: Ctrl+Shift+F10 releases, tapping the terminal captures again', async ({ page }) => {
   await openTerminal(page, { capture_input: true });
-  const status = page.getByRole('button', { name: /^(Input captured|Capture input)$/ });
-  await expect(status).toHaveText('Input captured');
-  await expect(page).toHaveScreenshot('terminal-capture-input.png');
-  // captured: arrows go to the shell instead of moving Steam focus
-  await page.keyboard.press('ArrowUp');
+  // focus outside xterm: only captured keys reach the shell
+  const arrowUp = async () => {
+    await page.getByTestId('terminal-fullscreen').focus();
+    await page.keyboard.press('ArrowUp');
+  };
+  await arrowUp();
   await expect.poll(() => sentInput(page)).toEqual(['\x1b[A']);
   await page.keyboard.press('Control+Shift+F10');
-  await expect(status).toHaveText('Capture input');
-  await status.click();
-  await expect(status).toHaveText('Input captured');
+  await arrowUp();
+  await page.waitForTimeout(100);
+  expect(await sentInput(page)).toEqual(['\x1b[A']);
+  await page.locator('.xterm-screen').click();
+  await arrowUp();
+  await expect.poll(() => sentInput(page)).toEqual(['\x1b[A', '\x1b[A']);
 });
 
 const box = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!;

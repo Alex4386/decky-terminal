@@ -27,11 +27,12 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
 - Stock `@decky/ui` components instead of custom markup: `PanelSectionRow`/`ButtonItem` in the side panel (the settings cog moved to the title bar, next to the loader's back button), `ToggleField`/`DropdownItem`/`TextField` with label and description and Steam's section headers on the settings pages.
 - Settings page rebuilt from one list of rows, grouped into sections (Shell, Appearance, Input, Behavior, Experimental), and "Reset to Defaults". Rows follow Steam's settings layout: the control sits in the row next to its label (number fields, the Reset button).
+- The Acknowledgement page is gone; the credits are in the README.
 - Settings and terminal page text is plain: section titles only, one short sentence per setting.
 - New toggles: clean environment (`clean_environment`), refocus after the on-screen keyboard closes (`refocus_after_osk`).
 - Extra keys profiles (`extra_keys_profiles`, `extra_keys_profile`): make new ones, pick one, rename, duplicate or delete it. On the Extra Keys page, add keys from an on-screen keyboard (Shift, Ctrl and Alt for chords like ^C or Alt+X, sticky Ctrl/Alt, or a key typed on a physical keyboard), make custom keys that send several keys in a row (Esc `:wq` Enter) under a label of your own, and edit, move or remove a key from its menu. New installs start with a Default profile (Esc, Tab, Ctrl, Alt and the arrows); a config with extra keys settings from before 0.6.0 (`extra_keys`, `extra_keys_tab`, `extra_keys_nano`, `custom_keys`) also gets a Migrated profile with its old row, selected. Tab and Shift+Tab show →| and |←.
 - Font picker: the font is chosen from the monospace fonts installed on the device, with the font size next to it.
-- The terminal refits and sends the new size when the window resizes (e.g. docking to an external display); the captured-input status button stays on one line.
+- The terminal refits and sends the new size when the window resizes (e.g. docking to an external display).
 - The Menu button opens and closes the menu, and Steam's footer shows what the buttons do.
 - Experimental: captured terminal input (`capture_input`), with A, B, X, Y and View as terminal keys while the on-screen keyboard is hidden (`gamepad_ab_keys`), persistent tmux sessions (`persistent_sessions`, needs tmux).
 

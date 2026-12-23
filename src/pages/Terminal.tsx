@@ -74,7 +74,7 @@ const Terminal: FC = () => {
   } catch (e) {
     keyboardManager = undefined;
   }
-  // capture_input state; listeners read the ref, the status button the state
+  // capture_input state; listeners read the ref, the footer the state
   const [captured, setCaptured] = useState(false);
   const capturedRef = useRef(false);
   const keyboardVisibleRef = useRef(false);
@@ -709,13 +709,6 @@ const Terminal: FC = () => {
   const layoutConfig = config ?? DEFAULT_CONFIG;
   const terminalHeight = 'calc(100vh - ' + pagePadding(layoutConfig, fullScreen) + ')';
 
-  const captureButton = config?.capture_input && shellExit === null &&
-    <DialogButton style={{ minWidth: '1rem', width: 'auto', minHeight: '28px', padding: '2px 8px', fontSize: '12px', whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => setCapture(!capturedRef.current)}>
-      {captured
-        ? 'Input captured'
-        : 'Capture input'}
-    </DialogButton>;
-
   const keyboardButton = !config?.disable_virtual_keyboard ?
     <DialogButton style={{ minWidth: '1rem' }} onClick={openKeyboard}><FaKeyboard /></DialogButton> :
     <DialogButton style={{ minWidth: '1rem' }} onClick={setFocusToTerminal}><FaTerminal /></DialogButton>;
@@ -761,14 +754,12 @@ const Terminal: FC = () => {
               {shellExit !== null && <span role="status" className={quickAccessControlsClasses.Label}> Shell exited ({shellExit})</span>}
             </h1>
             <div style={{ fontSize: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1rem' }}>
-              {captureButton}
               {keyboardButton}
               <DialogButton data-testid="terminal-fullscreen" style={{ minWidth: '1rem' }} onClick={startFullScreen}><FaExpand /></DialogButton>
             </div>
           </Focusable> : <Focusable style={{ display: 'flex', gap: '0.5rem' }}>
             {menuButton}
             <DialogButton style={{ minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={() => setFullScreen(false)}>Exit fullscreen</DialogButton>
-            {captureButton}
           </Focusable>
         }
         

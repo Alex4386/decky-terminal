@@ -121,6 +121,12 @@ Not shown in Settings.
 See [BUILD.md](./BUILD.md) for detailed build instructions.
 
 
+## Credits
+* [xterm.js](https://github.com/xtermjs/xterm.js) (MIT License)
+* **Alex4386**: Maintainer
+* **Gadgetoid**: Refactored Python backend
+* **jadaml**: Helped and Troubleshooted Decky V3 Migration
+
 ## License
 Distributed under BSD-3-Clause License  
 (`./src/common/xterm_css.tsx` is exempt from BSD-3-Clause License and distributed under MIT License)

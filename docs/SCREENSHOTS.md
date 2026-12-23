@@ -53,9 +53,6 @@ The Migrated profile of a config from before profiles, with Tab/Shift+Tab and th
 ![Fullscreen](../tests/ui/__screenshots__/terminal.spec.ts/terminal-fullscreen.png)
 Fullscreen: no header or extra keys, only the menu and "Exit fullscreen" buttons.
 
-![Capture Terminal Input](../tests/ui/__screenshots__/terminal.spec.ts/terminal-capture-input.png)
-Experimental Capture Terminal Input: the status button in the header.
-
 ![Shell exited](../tests/ui/__screenshots__/terminal.spec.ts/terminal-exited.png)
 Shell exited: the exit code next to the title, input blocked.
 

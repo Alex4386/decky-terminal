@@ -1,5 +1,5 @@
 // Renders one real page from src/ with the fake Decky backend, picked by the URL:
-//   ?page=settings|extrakeys|acknowledgement|terminal|panel
+//   ?page=settings|extrakeys|terminal|panel
 //   &config=<url-encoded JSON merged into config.json>
 //   &terminal=running|exited|missing   (page=terminal)
 //   &useparams=missing                (page=terminal: @decky/ui without useParams)
@@ -36,7 +36,7 @@ backend.terminals = page === 'panel'
   ];
 setRouteParams({ id: 'term-1' });
 if (NO_USE_PARAMS) history.replaceState(null, '', '/terminals/term-1');
-setInitialSidebarPage(page === 'extrakeys' ? 1 : page === 'acknowledgement' ? 2 : 0);
+setInitialSidebarPage(page === 'extrakeys' ? 1 : 0);
 document.body.dataset.page = page;
 
 const view = page === 'terminal' ? <Terminal />
