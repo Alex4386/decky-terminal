@@ -48,5 +48,11 @@ jobs:
           # a '-' suffix (v0.6.0-rc.1) is a release candidate for testers
           prerelease=""
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$TAG" out/decky-terminal.zip \
-            --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes $prerelease
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # written beforehand, as a draft or already published: keep its notes
+            gh release upload "$TAG" out/decky-terminal.zip --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false $prerelease
+          else
+            gh release create "$TAG" out/decky-terminal.zip \
+              --repo "$GITHUB_REPOSITORY" --title "Version ${TAG#v}" --generate-notes $prerelease
+          fi

@@ -74,7 +74,8 @@ on pushes to `main`, and posts them as a comment on the pull request.
 
 `.github/workflows/release.yml` runs on `v*.*.*` tags. It fails unless the tag
 is `v` + the `package.json` version, runs both workflows, and publishes
-a GitHub release with `decky-terminal.zip`. Versions with a `-` suffix
+a GitHub release with `decky-terminal.zip`. If there is a release for the tag already
+(e.g. a draft), it keeps its notes and adds the zip. Versions with a `-` suffix
 (`v0.6.0-rc.1`) are published as prereleases.
 
 ### UI tests
