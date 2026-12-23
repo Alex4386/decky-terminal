@@ -9,6 +9,7 @@ import socket
 import stat
 import struct
 import subprocess
+import sys
 import tempfile
 import termios
 import unittest
@@ -17,7 +18,7 @@ from unittest import mock
 from tests import helpers  # noqa: F401  (sets sys.path)
 import decky
 import decky_terminal
-from decky_terminal import DeckyTerminal, api_server, terminal as terminal_module, tmux
+from decky_terminal import DeckyTerminal, api_server, peer, terminal as terminal_module, tmux
 from decky_terminal_api import client, wire
 from tests.test_terminal import output_of, wait_for
 
@@ -60,6 +61,24 @@ class ReplayTest(unittest.TestCase):
             self.assertFalse(terminal_module.REPORT.fullmatch(typed), typed)
 
 
+class PeerCredTest(unittest.TestCase):
+    def test_peer_is_us(self):
+        ours, theirs = socket.socketpair(socket.AF_UNIX)
+        with ours, theirs:
+            pid, uid = peer.peer_cred(ours)
+        self.assertEqual(uid, os.getuid())
+        self.assertIn(pid, (os.getpid(), None))
+
+    def test_not_a_unix_socket(self):
+        # never someone we let in
+        with socket.socket() as sock:
+            try:
+                _, uid = peer.peer_cred(sock)
+            except OSError:
+                return
+        self.assertFalse(api_server.peer_allowed(uid))
+
+
 class APIServerTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.dir = tempfile.mkdtemp(prefix="dt-api-")
@@ -98,6 +117,16 @@ class APIServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(os.path.exists(helpers.SCRIPT_PATH))
         await self.dt.append_config({"external_api": True})
         self.assertEqual(await self.call(list={}), {"terminals": {}})
+
+    async def test_a_stopping_server_keeps_the_next_ones_socket(self):
+        following = api_server.APIServer(self.dt)
+        await following.start()
+        try:
+            await self.dt.api_server.stop()
+            self.assertEqual(await self.call(list={}), {"terminals": {}})
+        finally:
+            await following.stop()
+        self.assertFalse(os.path.exists(self.path))
 
     async def test_leaves_someone_elses_script_alone(self):
         await self.dt.append_config({"external_api": False})
@@ -148,7 +177,7 @@ class APIServerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await asyncio.to_thread(raw, b"\0"), "timeout")
 
     async def test_wrong_uid_rejected(self):
-        with mock.patch.object(api_server, "peer_cred", return_value=(1, os.getuid() + 12345, 1)):
+        with mock.patch.object(api_server, "peer_cred", return_value=(1, os.getuid() + 12345)):
             self.assertEqual(await self.error(spawn=dict(command=["sh"])), "permission denied")
         self.assertEqual(self.dt.get_terminal_ids(), [])
 
@@ -235,7 +264,11 @@ class APIServerTest(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(patcher.stop)
         self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
         path = "/tmp/tmux-%d/%s" % (os.getuid(), name)
-        self.addAsyncCleanup(lambda: self.dt.tmux.kill_server())
+
+        async def stop_tmux():
+            await self.dt.tmux.kill_server()
+
+        self.addAsyncCleanup(stop_tmux)
         await self.dt.append_config({"persistent_sessions": True})
         await self.dt._setup_tmux()
         terminal_id = await self.spawn("sh", "-c", "echo before; read x; echo got:$x; read y", cwd="/usr", title="keep me")
@@ -276,7 +309,8 @@ class APIServerTest(unittest.IsolatedAsyncioTestCase):
         terminal = self.dt.get_terminal(terminal_id)
         data = terminal.serialize()
         self.assertTrue(data["external"])
-        self.assertEqual(data["peer_pid"], proc.pid)
+        # the BSDs only tell the uid
+        self.assertIn(data["peer_pid"], [proc.pid] if sys.platform in ("linux", "darwin") else [None])
         self.assertEqual(data["title"], "job")
 
         await self.dt.subscribe(terminal_id)
@@ -397,7 +431,7 @@ class APIServerTest(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(term.close)
         before = termios.tcgetattr(term.master)
         await term.expect(b"\x1b[?1049h")
-        term.process.send_signal(signal.SIGTERM)
+        os.killpg(term.process.pid, signal.SIGTERM)
         self.assertEqual(await term.wait(), 128 + signal.SIGTERM)
         await term.expect(b"\x1b[?1049l")
         self.assertEqual(termios.tcgetattr(term.master), before)
@@ -419,7 +453,9 @@ class UserTerminal:
         self.output = b""
         self.resize(31, 91)
         env = {k: v for k, v in os.environ.items() if nested or k != "DECKY_TERMINAL"}
-        self.process = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, start_new_session=True, env=env,
+        # from a shell, like a person: BSD drops a terminal's unread output when its session leader exits
+        shell = ["/bin/sh", "-c", 'trap : TERM; "$@"; code=$?; sleep 0.3; exit $code', "sh"]
+        self.process = subprocess.Popen(shell + argv, stdin=slave, stdout=slave, stderr=slave, start_new_session=True, env=env,
                                         preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
         self.slave = slave  # kept, so the attributes can still be read after it exits
         os.set_blocking(self.master, False)
@@ -449,7 +485,7 @@ class UserTerminal:
 
     def close(self):
         if self.process.poll() is None:
-            self.process.kill()
+            os.killpg(self.process.pid, signal.SIGKILL)
         self.process.wait()
         os.close(self.master)
         os.close(self.slave)

@@ -44,11 +44,11 @@ While attached:
 
 - `$XDG_RUNTIME_DIR/decky-terminal.sock`, which is `/run/user/<uid>/decky-terminal.sock`.
   `<uid>` is the user Decky runs plugins as; it isn't 1000 on every system. If that
-  directory doesn't exist or belongs to someone else, the socket is
+  directory doesn't exist (macOS, the BSDs) or belongs to someone else, the socket is
   `decky-terminal.sock` in the plugin's Decky data directory.
 - `~/.local/bin/decky-terminal` has the path in use. `DECKY_TERMINAL_SOCKET` overrides it.
-- The socket is mode 0600, and only the plugin's own uid and root may connect
-  (`SO_PEERCRED`). Other peers get the error `permission denied`.
+- The socket is mode 0600, and only the plugin's own uid and root may connect.
+  Other peers get the error `permission denied`.
 
 ## Protocol
 

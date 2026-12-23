@@ -51,3 +51,14 @@ jobs:
           name: decky-terminal-${{ steps.zip.outputs.short_sha }}
           path: out/decky-terminal.zip
           if-no-files-found: error
+
+  # the backend and the decky-terminal command outside Linux: other ioctls, socket credentials and ptys
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python3 -m unittest discover -s tests -t . -v

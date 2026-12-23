@@ -211,7 +211,8 @@ def attach(connection: Connection, terminal_id: str) -> int:
         os.close(wake_r)
         os.close(wake_w)
     if message:
-        print("\n[%s]" % message)
+        # over what a full-screen program left below the cursor
+        print("\n\x1b[J[%s]" % message)
     return status
 
 

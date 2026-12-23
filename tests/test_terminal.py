@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import struct
+import subprocess
 import termios
 import unittest
 
@@ -31,11 +32,8 @@ def output_of(terminal_id):
 
 
 def is_dead(pid):
-    try:
-        with open("/proc/%d/stat" % pid) as f:
-            return f.read().rsplit(")", 1)[1].split()[0] == "Z"
-    except FileNotFoundError:
-        return True
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return state == "" or state.startswith("Z")
 
 
 class ScannerTest(unittest.TestCase):

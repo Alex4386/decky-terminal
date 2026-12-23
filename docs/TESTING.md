@@ -51,7 +51,7 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 | `test_decky_terminal.py` | Config load/corrupt fallback/concurrent writes/reset, clean login environment, `-l` rule, create/remove/unload, bell event content |
 | `test_main.py` | `send_terminal_binary` latin-1 encoding and rejection |
 | `test_tmux.py` | Persistent sessions: off never runs tmux, plain pty without tmux, restore after shutdown, re-attach re-sends modes, removal kills the session, uninstall watchdog (most need tmux) |
-| `test_api_server.py` | Terminal API: socket path per uid, private permissions, peer uid check, live toggle, spawn, list, kill, attach (replay, resize, several clients, slow client, persistent terminals), sharing a pty, bad requests, off by default; the `decky-terminal` command in a pty: attach, Ctrl+A keys, exit codes, terminal restored |
+| `test_api_server.py` | Terminal API: socket path per uid, private permissions, the peer's uid and pid, uid check, live toggle, spawn, list, kill, attach (replay, resize, several clients, slow client, persistent terminals), sharing a pty, bad requests, off by default; the `decky-terminal` command in a pty: attach, Ctrl+A keys, exit codes, terminal restored |
 | `test_wire.py` | Protobuf codec: round trip, malformed and unknown fields, same result as Google's `protobuf` when installed |
 | `test_common.py` | Config merge helper |
 | `test_loader_modules.py` | The backend imports only standard library modules the released Decky Loader binary has (#27); `fake_termios` has the same values as `termios` |
@@ -62,7 +62,8 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 `.github/workflows/test.yml` runs on every push and pull request on two
 runners: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm` (aarch64, #21). Each
 installs tmux on Python 3.14 and Node 24, then runs typecheck,
-build, and both test suites. The x86_64 leg also runs `pnpm build-zip` and
+build, and both test suites. A `macos` job runs the backend tests on macOS (without
+tmux). There is no BSD runner; run `pnpm test:backend` there by hand. The x86_64 leg also runs `pnpm build-zip` and
 uploads the zip as the artifact `decky-terminal-<short sha>`.
 
 `.github/workflows/ui.yml` runs the UI tests below on pull requests and on pushes

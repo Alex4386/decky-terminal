@@ -15,7 +15,7 @@ from decky_terminal import fake_termios
 # from Decky's (#27). Running Decky from source hides that, and so does this test's Python.
 # Checked against the v4.0.0 binary; look there (PyInstaller's pyi-archive_viewer) before adding one.
 AVAILABLE = {
-    "asyncio", "codecs", "errno", "fcntl", "json", "os", "platform", "pwd", "re", "shutil",
+    "asyncio", "codecs", "ctypes", "errno", "fcntl", "json", "os", "platform", "pwd", "re", "shutil",
     "signal", "socket", "stat", "subprocess", "sys", "time", "typing", "uuid",
     # pure Python on top of the bundled _struct, so the system's works
     "struct",

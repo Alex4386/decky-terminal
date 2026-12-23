@@ -1,7 +1,7 @@
 """Terminal API (#22): list, open, attach to and share terminals over a UNIX socket.
 
 Speaks the protobuf messages of decky_terminal_api/decky_terminal.proto. Only our own uid
-and root may connect (SO_PEERCRED): whoever can open a terminal here could run the same
+and root may connect (peer.py): whoever can open a terminal here could run the same
 command themselves. See docs/API.md.
 """
 
@@ -9,13 +9,13 @@ import asyncio
 import os
 import socket
 import stat
-import struct
 from typing import TYPE_CHECKING, List, Optional, Tuple
 
 import decky
 
 from decky_terminal_api import wire
 
+from .peer import peer_cred
 from .terminal import Terminal, Viewer
 
 if TYPE_CHECKING:
@@ -45,11 +45,6 @@ def socket_path() -> str:
     return os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "decky-terminal.sock")
 
 
-def peer_cred(sock: socket.socket):
-    """(pid, uid, gid) of the connected peer."""
-    return struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
-
-
 def peer_allowed(uid: int) -> bool:
     return uid == os.getuid() or uid == 0
 
@@ -58,8 +53,11 @@ async def _recv_fds(sock: socket.socket, size: int):
     loop = asyncio.get_running_loop()
     while True:
         try:
-            # CLOEXEC: received fds must not leak into shells we spawn
-            return socket.recv_fds(sock, size, MAX_FDS, socket.MSG_CMSG_CLOEXEC)
+            # received fds must not leak into shells we spawn; macOS can't mark them on receipt
+            data, fds, flags, address = socket.recv_fds(sock, size, MAX_FDS, getattr(socket, "MSG_CMSG_CLOEXEC", 0))
+            for fd in fds:
+                os.set_inheritable(fd, False)
+            return data, fds, flags, address
         except BlockingIOError:
             ready = loop.create_future()
             loop.add_reader(sock.fileno(), lambda: ready.done() or ready.set_result(None))
@@ -74,6 +72,7 @@ class APIServer:
         self._terminals = terminals
         self.path = path or socket_path()
         self._sock: Optional[socket.socket] = None
+        self._inode: Optional[int] = None
         self._accept_task: Optional[asyncio.Task] = None
         self._clients = set()
 
@@ -91,6 +90,7 @@ class APIServer:
         try:
             sock.bind(self.path)
             os.chmod(self.path, 0o600)
+            self._inode = os.stat(self.path).st_ino
             sock.listen(8)
             sock.setblocking(False)
         except BaseException:
@@ -110,7 +110,9 @@ class APIServer:
             self._sock.close()
             self._sock = None
             try:
-                os.unlink(self.path)
+                # after a reload the path can already be the next server's
+                if os.stat(self.path).st_ino == self._inode:
+                    os.unlink(self.path)
             except OSError:
                 pass
 
@@ -129,7 +131,7 @@ class APIServer:
         fds: List[int] = []
         try:
             conn.setblocking(False)
-            pid, uid, _ = peer_cred(conn)
+            pid, uid = peer_cred(conn)
             try:
                 if not peer_allowed(uid):
                     decky.logger.warning("terminal API: rejected pid %s (uid %s)", pid, uid)
@@ -191,7 +193,7 @@ class APIServer:
             raise APIError("no such terminal")
         return terminal
 
-    async def _handle(self, request: dict, fds: List[int], pid: int) -> dict:
+    async def _handle(self, request: dict, fds: List[int], pid: Optional[int]) -> dict:
         if "list" in request:
             return dict(terminals=dict(terminals=[describe(t) for t in self._terminals.get_terminals().values()]))
         if "spawn" in request:
@@ -210,7 +212,7 @@ class APIServer:
             return dict(created=await self._share(request["share"], fds, pid))
         raise APIError("unknown request")
 
-    async def _share(self, request: dict, fds: List[int], pid: int) -> dict:
+    async def _share(self, request: dict, fds: List[int], pid: Optional[int]) -> dict:
         if len(fds) != 1:
             raise APIError("share needs exactly one pty master fd (SCM_RIGHTS)")
         if not os.isatty(fds[0]):
