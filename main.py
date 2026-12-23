@@ -108,6 +108,9 @@ class Plugin:
     async def get_shells(self) -> str:
         return await Plugin.decky_terminal.get_shells()
 
+    async def get_fonts(self) -> List[str]:
+        return await Plugin.decky_terminal.get_fonts()
+
 
     async def _main(self):
         await Plugin.decky_terminal.setup()

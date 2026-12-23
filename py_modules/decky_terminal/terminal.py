@@ -4,6 +4,7 @@ import errno
 import fcntl
 import os
 import pty
+import re
 import signal
 import struct
 import termios
@@ -21,6 +22,25 @@ OSC_LIMIT = 4096
 BELL_THROTTLE_SECONDS = 3.0
 # RIS (full reset): clears the view's screen and scrollback before a replay
 RESET = "\x1bc"
+# an API client gets the replay in the user's own terminal: cancel a cut-off sequence and
+# clear the screen, but keep its scrollback
+CLEAR = b"\x18\x1b[0m\x1b[H\x1b[2J"
+# output a slow API client may fall behind before it is sent a fresh replay instead
+VIEWER_LIMIT = 1048576
+
+# What a program asks its terminal (device attributes, cursor position, modes, colors, size).
+# Replayed, it would be answered again, and the answers typed into the shell.
+QUERY = re.compile(
+    rb"\x1b\[[>=]?[\d;]*c|\x1b\[\??[\d;]*n|\x1b\[>[\d;]*q|\x1b\[\??[\d;]*\$p|\x1b\[\?u"
+    rb"|\x1b\[(?:1[1-9]|2[01])(?:;\d+)*t"
+    rb"|\x1bP[$+]q[^\x1b\x07]*(?:\x1b\\|\x07)"
+    rb"|\x1b\]\d+(?:;\d+)?;\?(?:\x1b\\|\x07)"
+)
+# The answers to those
+REPORT = re.compile(
+    rb"(?:\x1b\[[?>=]?[\d;]*[cRn]|\x1b\[\??[\d;]*\$y|\x1b\[\?\d*u|\x1b\[[\d;]+t"
+    rb"|\x1bP[^\x1b]*\x1b\\|\x1b\]\d+;[^\x1b\x07]*(?:\x1b\\|\x07))+"
+)
 
 
 class OutputScanner:
@@ -90,6 +110,63 @@ class OutputScanner:
         return None
 
 
+class Viewer:
+    """An API client attached to a terminal. The last one attached sets the terminal's size
+    and answers its queries; the page gets both back when no client is left."""
+
+    def __init__(self, terminal: "Terminal", rows: int, cols: int):
+        self._terminal = terminal
+        self.size = (rows, cols)
+        self._pending = bytearray()
+        # starts with (and falls back to, when too slow) the whole screen
+        self._repaint = True
+        self._end: Optional[Tuple[str, Optional[int]]] = None
+        self._event = asyncio.Event()
+        self._event.set()
+
+    def feed(self, chunk: bytes):
+        if self._repaint and not self._terminal.persistent:
+            return  # the replay has it
+        self._pending += chunk
+        if len(self._pending) > VIEWER_LIMIT:
+            self._pending.clear()
+            self._repaint = True
+        self._event.set()
+
+    def end(self, kind: str, code: Optional[int] = None):
+        if self._end is None:
+            self._end = (kind, code)
+            self._event.set()
+
+    async def next(self) -> Tuple[str, object]:
+        """("output", bytes), then ("exited", exit code) or ("closed", None)."""
+        while True:
+            await self._event.wait()
+            if self._repaint:
+                self._repaint = False
+                self._pending[:] = await self._terminal.repaint()
+            if self._pending:
+                data = bytes(self._pending)
+                self._pending.clear()
+                return "output", data
+            if self._end is not None:
+                return self._end
+            self._event.clear()
+
+    async def send(self, data: bytes):
+        if self._terminal.viewers[-1] is self or not REPORT.fullmatch(data):
+            await self._terminal.send_bytes(data)
+
+    def resize(self, rows: int, cols: int):
+        self.size = (rows, cols)
+        self._terminal.apply_size()
+
+    def detach(self):
+        if self in self._terminal.viewers:
+            self._terminal.viewers.remove(self)
+            self._terminal.apply_size()
+
+
 class Terminal:
     """One terminal session: a pty running a shell, a tmux client when persistent,
     or a pty master adopted from another process (external, see api_server.py)."""
@@ -116,6 +193,9 @@ class Terminal:
 
         self.rows = 24
         self.cols = 80
+        # size of the page, taken again when the last API client detaches
+        self._page_size: Optional[Tuple[int, int]] = None
+        self.viewers: List[Viewer] = []
 
         self.process: Optional[asyncio.subprocess.Process] = None
         self.master_fd: Optional[int] = None
@@ -146,7 +226,7 @@ class Terminal:
     # LIFECYCLE ============================================
     async def start(self, create_session: bool = True):
         if self.persistent and create_session:
-            await self.tmux.new_session(self.id, self.command, self.cwd, self.cols, self.rows, self.env)
+            await self.tmux.new_session(self.id, self.command, self.cwd, self.cols, self.rows, self.env, self.title)
         await self._spawn()
         self._tasks.append(asyncio.ensure_future(self._sender()))
 
@@ -241,11 +321,15 @@ class Terminal:
         self.exitcode = code
         decky.logger.info("[terminal][%s] exited with %s", self.id, code)
         self._handle_output(b"\r\n\x1b[2m[process exited]\x1b[0m\r\n")
+        for viewer in self.viewers:
+            viewer.end("exited", code)
         await decky.emit("terminal_exit#" + self.id, code)
 
     async def shutdown(self, kill_session: bool = True):
         """Stop the pty process; a persistent session is only ended with kill_session."""
         self._closing = True
+        for viewer in self.viewers:
+            viewer.end("closed")
 
         if self.process is not None and self.process.returncode is None:
             # SIGHUP lets an interactive shell hang up its jobs too
@@ -288,7 +372,17 @@ class Terminal:
         fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
     async def change_window_size(self, rows: int, cols: int):
-        rows, cols = max(int(rows), 2), max(int(cols), 2)
+        self._page_size = (rows, cols)
+        self.apply_size()
+
+    def apply_size(self):
+        size = self.viewers[-1].size if self.viewers else self._page_size
+        if size is not None:
+            self.set_size(*size)
+
+    def set_size(self, rows: int, cols: int):
+        # winsize is unsigned short
+        rows, cols = min(max(int(rows), 2), 65535), min(max(int(cols), 2), 65535)
         self.rows, self.cols = rows, cols
         if self.master_fd is not None:
             # the kernel delivers SIGWINCH to the pty's foreground process group
@@ -296,7 +390,10 @@ class Terminal:
 
     # INPUT ================================================
     async def send_input(self, data: str):
-        await self.send_bytes(data.encode("utf-8"))
+        encoded = data.encode("utf-8")
+        if self.viewers and REPORT.fullmatch(encoded):
+            return  # the attached API client answers too
+        await self.send_bytes(encoded)
 
     async def send_bytes(self, data: bytes):
         if self.master_fd is None or not data:
@@ -360,6 +457,9 @@ class Terminal:
         if bells:
             self._ring_bell()
 
+        for viewer in self.viewers:
+            viewer.feed(chunk)
+
         # tmux repaints a reattached view itself
         if not self.persistent:
             self._replay += chunk
@@ -409,6 +509,26 @@ class Terminal:
         self.is_subscribed = False
         self._pending_out.clear()
         return True
+
+    def attach_viewer(self, rows: int, cols: int) -> Viewer:
+        viewer = Viewer(self, rows, cols)
+        if self.completed:
+            viewer.end("exited", self.exitcode)
+        self.viewers.append(viewer)
+        self.apply_size()
+        return viewer
+
+    async def repaint(self) -> bytes:
+        """What a viewer needs first; the output after it follows through feed()."""
+        if self.persistent:
+            if not self.completed and not self._closing:
+                await self._reattach()  # see send_current_buffer
+            return CLEAR
+        data = bytes(self._replay)
+        if len(data) >= REPLAY_LIMIT:
+            # the cut can be inside a character or a sequence
+            data = data[data.find(b"\n") + 1:]
+        return CLEAR + QUERY.sub(b"", data)
 
     async def send_current_buffer(self):
         if not self.is_subscribed:

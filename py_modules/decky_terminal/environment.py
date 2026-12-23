@@ -28,7 +28,7 @@ def _user_info():
         except KeyError:
             pass
 
-    return os.environ.get("USER", "deck"), os.environ.get("HOME", "/home/deck"), "/bin/sh"
+    return os.environ.get("USER", str(uid)), os.environ.get("HOME", "/"), "/bin/sh"
 
 
 def home_dir() -> str:
@@ -77,6 +77,7 @@ def terminal_env(use_display: bool = False, term: str = "xterm-256color") -> Dic
         "TERM": term,
         "COLORTERM": "truecolor",
         "TERM_PROGRAM": "decky-terminal",
+        "DECKY_TERMINAL": "1",
     }
 
     runtime_dir = f"/run/user/{uid}"
@@ -105,6 +106,7 @@ def legacy_env(use_display: bool = False) -> Dict[str, str]:
     for key in ("TMUX", "TMUX_PANE", "TMUX_TMPDIR"):
         env.pop(key, None)
     env["TERM"] = "xterm-256color"
+    env["DECKY_TERMINAL"] = "1"
     env["XDG_RUNTIME_DIR"] = f"/run/user/{os.getuid()}"
     if use_display:
         env["DISPLAY"] = ":0"

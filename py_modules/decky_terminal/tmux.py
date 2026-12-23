@@ -114,6 +114,7 @@ class Tmux:
         cols: int,
         rows: int,
         env: Dict[str, str],
+        title: str = "",
     ) -> bool:
         rc, out = await self.run(
             "new-session",
@@ -132,6 +133,9 @@ class Tmux:
         )
         if rc != 0:
             raise RuntimeError(f"tmux new-session failed ({rc}): {out.strip()}")
+        if title:
+            # tmux starts with the hostname and would report that as the title
+            await self.run("select-pane", "-t", "=" + self.session_name(terminal_id) + ":", "-T", title)
         return True
 
     async def has_session(self, terminal_id: str) -> bool:

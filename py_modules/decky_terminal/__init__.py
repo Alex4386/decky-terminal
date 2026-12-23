@@ -2,12 +2,13 @@ import asyncio
 import json
 import os
 import platform
+import shutil
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import decky
 
-from . import environment
+from . import cli, environment
 from .common import Common
 from .terminal import Terminal
 from .tmux import Tmux
@@ -16,7 +17,14 @@ from .nato import phoneticize
 LOGIN_SHELLS = {"sh", "bash", "zsh", "fish", "dash", "ksh", "mksh"}
 # running terminals adopted through the terminal API (api_server.py)
 MAX_EXTERNAL_TERMINALS = 8
+# of a terminal made through the API
+MAX_TITLE = 128
 
+
+# the Default extra-keys profile: what Steam's on-screen keyboard has no key for
+DEFAULT_EXTRA_KEYS = ("esc", "tab", "ctrl", "alt", "left", "up", "down", "right")
+# settings from before profiles; a config with any of them gets a "Migrated" profile
+LEGACY_EXTRA_KEYS_SETTINGS = ("extra_keys", "extra_keys_tab", "extra_keys_nano", "custom_keys")
 
 class DeckyTerminal:
     def __init__(self) -> None:
@@ -38,10 +46,11 @@ class DeckyTerminal:
             if wanted and self.api_server is None:
                 from .api_server import APIServer
 
-                server = APIServer(self.adopt_terminal, self.list_terminals)
+                server = APIServer(self)
                 try:
                     await server.start()
                     self.api_server = server
+                    cli.install(server.path)
                 except Exception as e:
                     decky.logger.exception("[terminal][ERROR] terminal API failed to start: %s", e)
                     await server.stop()
@@ -49,6 +58,7 @@ class DeckyTerminal:
                 # adopted terminals stay; only new attaches stop
                 server, self.api_server = self.api_server, None
                 await server.stop()
+                cli.uninstall()
 
     async def _setup_tmux(self):
         self.tmux = Tmux.detect(decky.DECKY_PLUGIN_RUNTIME_DIR)
@@ -90,6 +100,7 @@ class DeckyTerminal:
         # Decky also calls this before every update: keep the sessions and let a
         # detached watchdog end them only if the plugin is really gone.
         await self.unload()
+        cli.uninstall()
         if self.tmux is not None and Tmux.server_exists():
             self.tmux.schedule_cleanup_if_removed(decky.DECKY_PLUGIN_DIR, cleanup_delay)
 
@@ -107,19 +118,74 @@ class DeckyTerminal:
 
             return ["/bin/sh"]
 
+    # GET_FONTS =============================================
+    async def get_fonts(self) -> List[str]:
+        # monospace (and CJK dual-width) families fontconfig knows, including the user's own fonts
+        env = dict(os.environ, HOME=decky.DECKY_USER_HOME)
+        families = set()
+        for spacing in ("mono", "dual"):
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    "fc-list", f":spacing={spacing}", "family",
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=env,
+                )
+            except OSError:
+                return []
+            try:
+                # fc-list rebuilds its cache on first use, which can take a while; don't hang the call
+                out, _ = await asyncio.wait_for(proc.communicate(), 15)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+                continue
+            for line in out.decode(errors="replace").splitlines():
+                # localized names follow the first one, comma-separated
+                name = line.split(",")[0].strip()
+                if name and "emoji" not in name.lower():
+                    families.add(name)
+        return sorted(families, key=str.lower)
+
     # CONFIG ================================================
     def get_config_filename(self) -> str:
         return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "config.json")
 
     async def get_config(self) -> dict:
-        config = await self._get_config()
-        if config is None:
-            config = dict(
-                __version__=1,
-            )
-            await self._write_config(config)
+        async with self._config_lock:
+            config = await self._get_config()
+            created = config is None
+            if created:
+                config = dict(
+                    __version__=1,
+                )
+            if self._add_extra_keys_profiles(config) or created:
+                await self._write_config(config)
 
         return config
+
+    @staticmethod
+    def _add_extra_keys_profiles(config: dict) -> bool:
+        # Once, on the first load after the update: every config gets the Default profile, and one
+        # from before profiles also a "Migrated" profile with the row its old settings showed.
+        if "extra_keys_profiles" in config:
+            return False
+        profiles = [dict(name="Default", keys=list(DEFAULT_EXTRA_KEYS))]
+        active = 0
+        if any(key in config for key in LEGACY_EXTRA_KEYS_SETTINGS):
+            keys = ["esc"]
+            if config.get("extra_keys_tab", True) is not False:
+                keys += ["tab", "shift+tab"]
+            keys += ["fn", "left", "up", "down", "right", "ctrl+c", "ctrl+d", "ctrl+r", "ctrl+z"]
+            if config.get("extra_keys_nano") is True:
+                keys += ["ctrl+o", "ctrl+x"]
+            keys += ["ctrl", "alt"]
+            custom = config.get("custom_keys")
+            if isinstance(custom, list):
+                keys += [k for k in custom if isinstance(k, dict) and isinstance(k.get("label"), str) and isinstance(k.get("send"), str)]
+            profiles.append(dict(name="Migrated", keys=keys))
+            active = 1
+        config["extra_keys_profiles"] = profiles
+        config["extra_keys_profile"] = active
+        return True
 
     async def append_config(self, new_config: Dict[str, Any]) -> bool:
         # concurrent read-modify-write would drop one caller's keys
@@ -215,6 +281,33 @@ class DeckyTerminal:
 
         return terminal_id
 
+    async def spawn_terminal(
+        self, command: List[str], cwd: str = "", title: str = "", size: Optional[Tuple[int, int]] = None
+    ) -> str:
+        """Run a command, or the default shell, in a new terminal (terminal API)."""
+        if not command:
+            command = self._shell_command(
+                await self.get_default_shell(), (await self.get_config()).get("login_shell", True) is not False
+            )
+        elif not title:
+            title = " ".join(command)
+        if cwd and not (os.path.isabs(cwd) and os.path.isdir(cwd)):
+            raise ValueError("no such directory: %s" % cwd)
+        tmux = self.tmux if (await self.get_config()).get("persistent_sessions", False) is True else None
+        terminal_id = str(uuid.uuid4())
+        terminal = await self._make_terminal(terminal_id, command, tmux, title[:MAX_TITLE])
+        # tmux would start the session and only then fail
+        if "/" not in command[0] and shutil.which(command[0], path=terminal.env.get("PATH")) is None:
+            raise ValueError("command not found: %s" % command[0])
+        if cwd:
+            terminal.cwd = cwd
+        if size is not None:
+            terminal.set_size(*size)
+        await terminal.start()
+        self._terminal_sessions[terminal_id] = terminal
+        await decky.emit("terminals_changed")
+        return terminal_id
+
     async def _make_terminal(self, terminal_id: str, command: List[str], tmux: Optional[Tmux], title: str = "") -> Terminal:
         config = await self.get_config()
         clean = config.get("clean_environment", True) is not False
@@ -246,10 +339,8 @@ class DeckyTerminal:
         )
         await terminal.adopt(master_fd, peer_pid)
         self._terminal_sessions[terminal_id] = terminal
+        await decky.emit("terminals_changed")
         return terminal_id
-
-    def list_terminals(self) -> List[dict]:
-        return [dict(id=i, title=t.title, external=t.external) for i, t in self._terminal_sessions.items()]
 
     async def remove_terminal(self, terminal_id: str):
         terminal = self._terminal_sessions.pop(terminal_id, None)

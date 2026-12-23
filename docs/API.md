@@ -1,68 +1,86 @@
 # Decky Terminal API (experimental)
 
-Other Decky plugins and scripts can show a process they run in Decky Terminal.
-They start the process in a pseudo terminal (pty) and hand the pty's master fd
-to Decky Terminal over a UNIX socket. It then appears in the side panel as
-`<title> (external)`, like any other terminal.
-
-The API cannot run commands. A client can only show a pty it already owns.
+Shells, scripts and other Decky plugins can list Decky Terminal's terminals, open new
+ones, attach to them, and show a process they run themselves. There is a command for
+all of it, `decky-terminal`, and a protobuf protocol over a UNIX socket underneath.
 
 ## Enabling
 
-Settings > Experimental > **Terminal API** (`external_api` in `config.json`,
-off by default). The socket starts or stops as soon as the setting changes. It
-also starts when the plugin loads with the setting on, and stops when the plugin
-unloads.
+Settings > Experimental > **Terminal API** (`external_api` in `config.json`, off by
+default). It applies as soon as the setting changes: the socket and the
+`~/.local/bin/decky-terminal` command appear, and go away when it is turned off.
+
+If your shell can't find `decky-terminal`, `~/.local/bin` isn't in its `PATH`. Terminals
+opened in Decky Terminal have it.
+
+## Command line
+
+| Command | |
+|---|---|
+| `decky-terminal spawn [-d] [-t TITLE] [-c DIR] [--] [COMMAND...]` | Open a terminal and attach to it. Without a command, your default shell. `-d` only prints its id |
+| `decky-terminal ls [--json]` | List terminals |
+| `decky-terminal attach [TARGET]` | Attach to a terminal; the newest running one without a target |
+| `decky-terminal kill TARGET` | Close a terminal |
+| `decky-terminal share [-t TITLE] [--] COMMAND...` | Run a command here, in your own environment, and show it in Decky Terminal. Exits with its exit code |
+| `decky-terminal share [-t TITLE] --fd N` | Show a pty whose master is open as fd N |
+
+`TARGET` is a title, an id, or the start of an id. `new`, `list` and `a` are short for
+`spawn`, `ls` and `attach`.
+
+While attached:
+
+| Keys | |
+|---|---|
+| Ctrl+A D | Detach; the terminal keeps running |
+| Ctrl+A A | Send Ctrl+A |
+
+- A terminal has one size. While clients are attached, the last one to attach sets it,
+  and the page in Game Mode shows that size. Once they detach, the page sets it again.
+- `spawn` and `attach` exit with the command's exit code when it ends, and 0 on detach.
+- Terminals set `DECKY_TERMINAL=1`. Inside one, `attach` refuses to run and `spawn`
+  doesn't attach.
 
 ## Socket
 
-- `$XDG_RUNTIME_DIR/decky-terminal/api.sock`, normally `/run/user/1000/decky-terminal/api.sock`
-  on a Steam Deck. The plugin runs as the `deck` user, not root. If that
-  directory isn't owned by the plugin's user, the socket falls back to
-  `api.sock` in the plugin's Decky runtime directory
-  (`~/homebrew/data/decky-terminal/`).
-- The directory is mode 0700 and the socket is mode 0600.
-- Only the plugin's own uid and root may connect. This is checked with
-  `SO_PEERCRED`. Other peers get `permission denied`.
+- `$XDG_RUNTIME_DIR/decky-terminal.sock`, which is `/run/user/<uid>/decky-terminal.sock`.
+  `<uid>` is the user Decky runs plugins as; it isn't 1000 on every system. If that
+  directory doesn't exist or belongs to someone else, the socket is
+  `decky-terminal.sock` in the plugin's Decky data directory.
+- `~/.local/bin/decky-terminal` has the path in use. `DECKY_TERMINAL_SOCKET` overrides it.
+- The socket is mode 0600, and only the plugin's own uid and root may connect
+  (`SO_PEERCRED`). Other peers get the error `permission denied`.
 
 ## Protocol
 
-Each connection carries one request: a single JSON object followed by `\n`
-(4 KiB max, within 5 s). The server answers with one JSON line and closes the
-connection.
+[`decky_terminal.proto`](../py_modules/decky_terminal_api/decky_terminal.proto) defines
+the messages; `protoc` generates code for them in most languages. Each message on the
+socket is a 4-byte big-endian length followed by that many bytes: `Request` from the
+client, `Response` from the server.
 
-| Request | Ancillary data | Reply |
-|---|---|---|
-| `{"op":"attach","title":"Installing foo"}` | exactly one pty **master** fd (`SCM_RIGHTS`) | `{"ok":true,"id":"<terminal id>"}` |
-| `{"op":"list"}` | none | `{"ok":true,"terminals":[{"id":…,"title":…,"external":bool}]}` |
-| anything wrong | | `{"ok":false,"error":"…"}` |
+| Request | Response |
+|---|---|
+| `list` | `terminals` |
+| `spawn` | `created` |
+| `kill` | `killed` |
+| `share`, sent with exactly one pty **master** fd (`SCM_RIGHTS`) | `created` |
+| `attach` | `attached`, then `output` until `exited` or `closed` |
+| `input`, `resize`, `detach`, once attached | none |
+| anything wrong | `error` |
 
-- `title` is optional and capped at 128 characters. The program can still change
-  it with an OSC 0/2 title sequence.
-- Up to 8 external terminals can run at once. The next attach fails with
-  `too many external terminals`.
-- After a successful attach, the plugin owns its own copy of the master fd. Close
-  yours. The plugin sets the open file to non-blocking, which also affects any
-  copy you keep.
-- The terminal ends when every slave fd is closed, which normally happens when
-  your process exits. The plugin then sees EOF or EIO on the master and shows
-  `[process exited]` (with no exit code). `get_terminals` reports
-  `external: true` and `peer_pid`, the pid of the process that connected.
-- Removing the terminal in the side panel, or unloading the plugin, closes the
-  master. Your process then gets SIGHUP. Turning the setting off only stops new
-  attaches.
-- Give the child the slave as its controlling terminal (`setsid` +
-  `TIOCSCTTY`), or Ctrl+C and window resizes won't reach it.
+- A connection can carry several requests, one after the other, until `attach`. A request
+  is 64 KiB at most, and has to follow within 5 s.
+- The first `output` clears the screen and repaints it. The same happens when a client
+  reads too slowly, instead of slowing the terminal down.
+- `exit_code` is unset for a shared pty. A negative one is the signal that ended the process.
+- Answers to terminal queries (cursor position, colors...) count only from the last
+  client attached.
 
-## Client example
+## Sharing a pty
 
-`scripts/decky_terminal_attach.py` is the full version, with `--list` and
-`--socket`. To try it on the Deck: `python3 decky_terminal_attach.py --title demo -- htop`.
+A plugin that runs a program can show it by giving Decky Terminal the pty's master:
 
 ```python
-import fcntl, json, os, pty, socket, subprocess, termios
-
-SOCKET = "/run/user/1000/decky-terminal/api.sock"
+import fcntl, os, pty, subprocess, termios
 
 def show_in_decky_terminal(command, title):
     master, slave = pty.openpty()
@@ -73,17 +91,19 @@ def show_in_decky_terminal(command, title):
     )
     os.close(slave)  # the terminal ends when the last slave fd closes
     try:
-        with socket.socket(socket.AF_UNIX) as s:
-            s.connect(SOCKET)
-            request = json.dumps({"op": "attach", "title": title}).encode() + b"\n"
-            socket.send_fds(s, [request], [master])
-            reply = json.loads(s.makefile().readline())
+        cli = os.path.expanduser("~/.local/bin/decky-terminal")
+        subprocess.run([cli, "share", "-t", title, "--fd", str(master)], pass_fds=[master], check=True)
     finally:
         os.close(master)  # Decky Terminal holds its own copy now
-    if not reply.get("ok"):
-        child.kill()
-        raise RuntimeError(reply.get("error"))
     return child  # child.wait() for the exit code
-
-show_in_decky_terminal(["sh", "-c", "echo hello; sleep 5"], "hello").wait()
 ```
+
+- The program shows up as `<title> (external)`. It can still change its title with an
+  OSC 0/2 sequence.
+- Up to 8 shared terminals can run at once. The next one fails with
+  `too many external terminals`.
+- Decky Terminal sets the open file to non-blocking, which also affects any copy you keep.
+- The terminal ends when every slave fd is closed, normally when your process exits.
+- Removing the terminal, or unloading the plugin, closes the master, and your process
+  gets SIGHUP.
+- Without `setsid` and `TIOCSCTTY`, Ctrl+C and window resizes don't reach your process.

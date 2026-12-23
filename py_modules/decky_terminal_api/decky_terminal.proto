@@ -1,0 +1,109 @@
+// Decky Terminal API, spoken over a UNIX socket. See docs/API.md.
+//
+// Every message is framed as a 4-byte big-endian length and that many bytes of protobuf:
+// a Request from the client, a Response from the server.
+syntax = "proto3";
+
+package decky_terminal.v1;
+
+message Request {
+  oneof request {
+    List list = 1;
+    Spawn spawn = 2;
+    Attach attach = 3;
+    Kill kill = 4;
+    // sent with exactly one pty master fd (SCM_RIGHTS)
+    Share share = 5;
+
+    // only after Attached
+    bytes input = 6;
+    Size resize = 7;
+    Detach detach = 8;
+  }
+}
+
+message Response {
+  oneof response {
+    Error error = 1;
+    // reply to List
+    TerminalList terminals = 2;
+    // reply to Spawn and Share
+    Terminal created = 3;
+    // reply to Attach; output follows
+    Terminal attached = 4;
+    // reply to Kill
+    Killed killed = 5;
+
+    // only after Attached
+    bytes output = 6;
+    // the terminal's process ended; the server closes the connection
+    Exited exited = 7;
+    // the terminal was removed; the server closes the connection
+    Closed closed = 8;
+  }
+}
+
+message List {}
+
+// Run a command in a new terminal
+message Spawn {
+  // the default shell when empty
+  repeated string command = 1;
+  // absolute; the home directory when empty
+  string cwd = 2;
+  string title = 3;
+  Size size = 4;
+}
+
+message Attach {
+  string id = 1;
+  Size size = 2;
+}
+
+message Kill {
+  string id = 1;
+}
+
+message Share {
+  string title = 1;
+}
+
+message Detach {}
+
+message Size {
+  uint32 rows = 1;
+  uint32 cols = 2;
+}
+
+message Terminal {
+  string id = 1;
+  string title = 2;
+  // a pty another process shared
+  bool external = 3;
+  // backed by tmux
+  bool persistent = 4;
+  bool exited = 5;
+  // unset for a shared pty, or while running
+  optional int32 exit_code = 6;
+  uint32 pid = 7;
+  Size size = 8;
+  // API clients attached to it
+  uint32 attached = 9;
+}
+
+message TerminalList {
+  repeated Terminal terminals = 1;
+}
+
+message Error {
+  string message = 1;
+}
+
+message Killed {}
+
+message Exited {
+  // unset for a shared pty
+  optional int32 exit_code = 1;
+}
+
+message Closed {}

@@ -10,6 +10,11 @@ from decky_terminal import DeckyTerminal, environment
 from decky_terminal.terminal import Terminal
 
 
+DEFAULT_PROFILE = {"name": "Default", "keys": ["esc", "tab", "ctrl", "alt", "left", "up", "down", "right"]}
+FRESH_CONFIG = {"__version__": 1, "extra_keys_profiles": [DEFAULT_PROFILE], "extra_keys_profile": 0}
+OLD_ROW = ["esc", "tab", "shift+tab", "fn", "left", "up", "down", "right", "ctrl+c", "ctrl+d", "ctrl+r", "ctrl+z", "ctrl", "alt"]
+
+
 class ConfigTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.dt = DeckyTerminal()
@@ -23,7 +28,7 @@ class ConfigTest(unittest.IsolatedAsyncioTestCase):
         for content in ('{"use_display": tr', "[1, 2]", ""):
             with open(self.path, "w") as f:
                 f.write(content)
-            self.assertEqual(await self.dt.get_config(), {"__version__": 1})
+            self.assertEqual(await self.dt.get_config(), FRESH_CONFIG)
 
     async def test_concurrent_appends_keep_every_key(self):
         await asyncio.gather(*(self.dt.append_config({"k%d" % i: i}) for i in range(10)))
@@ -32,10 +37,49 @@ class ConfigTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({k: config[k] for k in config if k.startswith("k")}, {"k%d" % i: i for i in range(10)})
         self.assertFalse(os.path.exists(self.path + ".tmp"))
 
+    async def _load(self, config):
+        with open(self.path, "w") as f:
+            json.dump(config, f)
+        loaded = await self.dt.get_config()
+        with open(self.path) as f:
+            self.assertEqual(json.load(f), loaded, "the migration is written, so it happens once")
+        return loaded
+
+    async def test_new_install_gets_only_the_default_profile(self):
+        self.assertEqual(await self.dt.get_config(), FRESH_CONFIG)
+        # a setting saved later is not taken for one from before profiles
+        await self.dt.append_config({"extra_keys": True})
+        self.assertEqual((await self.dt.get_config())["extra_keys_profiles"], [DEFAULT_PROFILE])
+
+    async def test_config_from_before_profiles_gets_a_migrated_profile(self):
+        custom = {"label": "wq", "send": ":wq\\r"}
+        config = await self._load({"__version__": 1, "extra_keys": True, "extra_keys_nano": True,
+                                   "custom_keys": [custom, {"label": 1}, None, "esc"]})
+        self.assertEqual(config["extra_keys_profiles"], [
+            DEFAULT_PROFILE,
+            {"name": "Migrated", "keys": OLD_ROW[:12] + ["ctrl+o", "ctrl+x", "ctrl", "alt", custom]},
+        ])
+        self.assertEqual(config["extra_keys_profile"], 1)
+        self.assertTrue(config["extra_keys"])
+
+    async def test_migrated_profile_drops_tab_keys_that_were_off(self):
+        config = await self._load({"__version__": 1, "extra_keys_tab": False})
+        self.assertEqual(config["extra_keys_profiles"][1]["keys"], [k for k in OLD_ROW if k not in ("tab", "shift+tab")])
+
+    async def test_config_without_extra_keys_settings_gets_only_default(self):
+        config = await self._load({"__version__": 1, "font_size": 14})
+        self.assertEqual(config["extra_keys_profiles"], [DEFAULT_PROFILE])
+        self.assertEqual(config["font_size"], 14)
+
+    async def test_existing_profiles_are_left_alone(self):
+        profiles = [{"name": "Mine", "keys": ["esc"]}]
+        config = await self._load({"__version__": 1, "extra_keys_tab": False, "extra_keys_profiles": profiles, "extra_keys_profile": 0})
+        self.assertEqual(config["extra_keys_profiles"], profiles)
+
     async def test_reset_config_drops_every_key(self):
         await self.dt.append_config({"font_size": 14, "custom_keys": [{"label": "q", "send": "q"}]})
         self.assertTrue(await self.dt.reset_config())
-        self.assertEqual(await self.dt.get_config(), {"__version__": 1})
+        self.assertEqual(await self.dt.get_config(), FRESH_CONFIG)
 
 
 class LoginEnvTest(unittest.TestCase):
@@ -132,3 +176,40 @@ class LifecycleTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FontsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_lists_monospace_families_once_without_emoji(self):
+        outputs = {
+            ":spacing=mono": b"DejaVu Sans Mono\nNoto Color Emoji\nHack,Hack Regular\n",
+            ":spacing=dual": b"Noto Sans Mono CJK JP,Noto Sans Mono CJK JP Regular\nDejaVu Sans Mono\n",
+        }
+
+        async def fake_exec(*args, **kwargs):
+            proc = mock.Mock()
+            proc.communicate = mock.AsyncMock(return_value=(outputs[args[1]], b""))
+            return proc
+
+        with mock.patch("asyncio.create_subprocess_exec", fake_exec):
+            fonts = await DeckyTerminal().get_fonts()
+        self.assertEqual(fonts, ["DejaVu Sans Mono", "Hack", "Noto Sans Mono CJK JP"])
+
+    async def test_no_fontconfig_gives_an_empty_list(self):
+        with mock.patch("asyncio.create_subprocess_exec", mock.AsyncMock(side_effect=FileNotFoundError)):
+            self.assertEqual(await DeckyTerminal().get_fonts(), [])
+
+    async def test_a_hanging_fc_list_is_killed_and_skipped(self):
+        proc = mock.Mock()
+        proc.communicate = mock.AsyncMock(return_value=(b"Hack\n", b""))
+        proc.wait = mock.AsyncMock()
+
+        async def fake_exec(*args, **kwargs):
+            return proc
+
+        async def timeout(awaitable, _):
+            awaitable.close()
+            raise asyncio.TimeoutError
+
+        with mock.patch("asyncio.create_subprocess_exec", fake_exec), mock.patch("asyncio.wait_for", timeout):
+            self.assertEqual(await DeckyTerminal().get_fonts(), [])
+        proc.kill.assert_called()
