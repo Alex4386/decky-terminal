@@ -100,9 +100,9 @@ const ExtraKeysPage: FC = () => {
             setEnabled(value);
             saveConfig({ extra_keys: value });
           }} />
-        <Field label="Profile" childrenContainerWidth="max">
+        <Field label="Profile">
           <Focusable flow-children="horizontal" style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-            <div style={{ flexGrow: 1, minWidth: 0 }}>
+            <div style={{ width: '280px' }}>
               <Dropdown
                 selectedOption={active}
                 rgOptions={profiles.map((p, i) => ({ label: profileName(p, i), data: i }))}

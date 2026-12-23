@@ -24,7 +24,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 - Physical keyboard keys reach the terminal instead of Steam (`capture_physical_keys`); Shift+Enter can send Meta+Enter (`shift_enter_sends_meta_enter`).
 - Bell notifications for terminals you aren't looking at; clicking one opens the terminal (`bell_notifications`).
 - Mouse wheel: mouse reports, arrow keys in full-screen apps, or scrollback (`custom_wheel_handling`).
-- Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, no reconnect on fullscreen, an inline message for missing terminals.
+- Terminal page: one xterm per terminal without leaked listeners, "Shell exited (code)" on exit, an "Exit fullscreen" button, typing goes on after entering or leaving fullscreen, no reconnect on fullscreen, an inline message for missing terminals.
 - Stock `@decky/ui` components instead of custom markup: `PanelSectionRow`/`ButtonItem` in the side panel (the settings cog moved to the title bar, next to the loader's back button), `ToggleField`/`DropdownItem`/`TextField` with label and description and Steam's section headers on the settings pages.
 - Settings page rebuilt from one list of rows, grouped into sections (Shell, Appearance, Input, Behavior, Experimental), and "Reset to Defaults". Rows follow Steam's settings layout: the control sits in the row next to its label (number fields, the Reset button).
 - The Acknowledgement page is gone; the credits are in the README.
@@ -40,6 +40,7 @@ Settings keys are listed in the README's [Configuration](./README.md#configurati
 
 - Event-driven pty I/O, with incremental UTF-8 decoding and titles read from the output.
 - Removing a terminal or unloading the plugin hangs up the whole process group and closes the pty. Shells are no longer orphaned on reload or update.
+- Reopening a terminal no longer types stray characters (`^[[I`, colors, cursor positions) into the shell after vim or emacs ran in it.
 - `config.json` writes are atomic and serialised; a corrupt file falls back to defaults.
 
 ### Privacy

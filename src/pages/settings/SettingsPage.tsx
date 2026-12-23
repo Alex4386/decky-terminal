@@ -97,9 +97,9 @@ const SettingsPage: FC = () => {
                 const size = config.font_size ?? DEFAULT_FONT_SIZE;
                 const step = (delta: number) =>
                     update({ font_size: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size + delta)) });
-                return <Field key={row.key} label={row.label} description={row.description} childrenContainerWidth="max">
+                return <Field key={row.key} label={row.label} description={row.description}>
                     <Focusable flow-children="horizontal" style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                        <div style={{ flexGrow: 1, minWidth: 0 }}>
+                        <div style={{ width: '280px' }}>
                             <Dropdown
                                 selectedOption={config.font_family}
                                 onChange={(e) => update({ font_family: e.data })}

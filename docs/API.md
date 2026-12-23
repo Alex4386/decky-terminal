@@ -11,7 +11,7 @@ default). It applies as soon as the setting changes: the socket and the
 `~/.local/bin/decky-terminal` command appear, and go away when it is turned off.
 
 If your shell can't find `decky-terminal`, `~/.local/bin` isn't in its `PATH`. Terminals
-opened in Decky Terminal have it.
+opened in Decky Terminal have it, unless your shell profile sets `PATH` from scratch.
 
 ## Command line
 
