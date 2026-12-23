@@ -11,8 +11,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   expect: {
-    // tolerance for anti-aliasing differences between machines; layout changes move far more pixels
-    toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.2, animations: 'disabled', caret: 'hide' },
+    // The container (scripts/ui-tests.sh) renders the same everywhere, so even a changed icon fails.
+    // Other machines differ in fonts and anti-aliasing; there only layout changes do.
+    toHaveScreenshot: { ...(process.env.UI_TESTS_PINNED ? { maxDiffPixels: 50 } : { maxDiffPixelRatio: 0.01 }), threshold: 0.2, animations: 'disabled', caret: 'hide' },
   },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,

@@ -26,8 +26,12 @@ jobs:
     needs: version
     uses: ./.github/workflows/test.yml
 
+  ui:
+    needs: version
+    uses: ./.github/workflows/ui.yml
+
   release:
-    needs: test
+    needs: [test, ui]
     runs-on: ubuntu-latest
     steps:
       # the zip built and checked by the test workflow's x64 leg
@@ -41,7 +45,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # a '-' suffix (v1.0.0-rc.1) is a release candidate for testers
+          # a '-' suffix (v0.6.0-rc.1) is a release candidate for testers
           prerelease=""
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$TAG" out/decky-terminal.zip \

@@ -15,7 +15,9 @@
     "ui:build": "rollup -c ui-harness/rollup.config.js",
     "ui:serve": "node ui-harness/serve.mjs",
     "test:ui": "pnpm run ui:build && playwright test",
-    "test:ui:update": "pnpm run ui:build && playwright test --update-snapshots"
+    "test:ui:update": "pnpm run ui:build && playwright test --update-snapshots",
+    "test:ui:docker": "./scripts/ui-tests.sh",
+    "test:ui:docker:update": "./scripts/ui-tests.sh --update-snapshots=changed"
   },
   "repository": {
     "type": "git",
