@@ -1,12 +1,12 @@
 import {
   SidebarNavigation,
 } from "@decky/ui";
-import { VFC } from "react";
-import AcknowledgementPage from "./settings/AcknowledgementPage";
+import { FC } from "react";
 import SettingsPage from "./settings/SettingsPage";
+import ExtraKeysPage from "./settings/ExtraKeysPage";
 
 
-const Settings: VFC = () => {
+const Settings: FC = () => {
   return (
     <SidebarNavigation
       title="Decky Terminal"
@@ -17,8 +17,8 @@ const Settings: VFC = () => {
           content: <SettingsPage />
         },
         {
-          title: "Acknowledgement",
-          content: <AcknowledgementPage />
+          title: "Extra Keys",
+          content: <ExtraKeysPage />
         }
       ]}
     />

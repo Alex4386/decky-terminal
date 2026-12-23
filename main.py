@@ -6,9 +6,6 @@ import decky
 class Plugin:
     decky_terminal = DeckyTerminal()
 
-    async def is_running(self) -> bool:
-        return Plugin.decky_terminal.is_running()
-
     async def get_terminals(self) -> List[dict]:
         terminals = Plugin.decky_terminal.get_terminals()
         output = []
@@ -27,12 +24,12 @@ class Plugin:
 
         return terminal.serialize()
 
-    async def set_terminal_title(self, terminal_id: str, title: str) -> bool:
-        Plugin.decky_terminal.set_terminal_title(terminal_id, title)
-
-    async def create_terminal(self, terminal_id=None) -> bool:
-        await Plugin.decky_terminal.create_terminal(terminal_id)
-        return True
+    async def create_terminal(self, terminal_id=None) -> Optional[str]:
+        try:
+            return await Plugin.decky_terminal.create_terminal(terminal_id)
+        except Exception as e:
+            decky.logger.exception("[terminal][ERROR] create_terminal failed: %s", e)
+            return None
 
     async def remove_terminal(self, terminal_id) -> bool:
         try:
@@ -46,6 +43,17 @@ class Plugin:
             terminal = Plugin.decky_terminal.get_terminal(terminal_id)
             if terminal is not None:
                 await terminal.send_input(data)
+                return True
+            return False
+        except:
+            return False
+
+    # xterm's onBinary data (X10 mouse reports): one char per byte
+    async def send_terminal_binary(self, terminal_id: str, data: str) -> bool:
+        try:
+            terminal = Plugin.decky_terminal.get_terminal(terminal_id)
+            if terminal is not None:
+                await terminal.send_bytes(data.encode("latin-1"))
                 return True
             return False
         except:
@@ -88,26 +96,30 @@ class Plugin:
         except:
             return False
 
-    async def get_config(self) -> str:
+    async def get_config(self) -> dict:
         return await Plugin.decky_terminal.get_config()
 
-    async def append_config(self, config: dict) -> str:
+    async def append_config(self, config: dict) -> bool:
         return await Plugin.decky_terminal.append_config(config)
+
+    async def reset_config(self) -> bool:
+        return await Plugin.decky_terminal.reset_config()
 
     async def get_shells(self) -> str:
         return await Plugin.decky_terminal.get_shells()
 
-    async def get_default_shell(self) -> str:
-        return await Plugin.decky_terminal.get_default_shell()
+    async def get_fonts(self) -> List[str]:
+        return await Plugin.decky_terminal.get_fonts()
 
-    async def set_default_shell(self, shell: str) -> bool:
-        return await Plugin.decky_terminal.set_default_shell(shell)
 
     async def _main(self):
-        pass
+        await Plugin.decky_terminal.setup()
 
     async def _unload(self):
-        pass
+        await Plugin.decky_terminal.unload()
+
+    async def _uninstall(self):
+        await Plugin.decky_terminal.uninstall()
 
     async def _migration(self):
         pass

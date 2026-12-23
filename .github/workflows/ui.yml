@@ -1,0 +1,43 @@
+name: UI screenshots
+
+# Renders the real pages in Chromium with mocked Decky APIs and compares them with the
+# baselines in tests/ui/__screenshots__ (docs/TESTING.md "UI tests")
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # release.yml runs the same checks before publishing
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:ui:docker
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        id: screenshots
+        with:
+          name: ui-screenshots
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+      - name: Screenshot summary
+        if: ${{ !cancelled() }}
+        env:
+          ARTIFACT: ${{ steps.screenshots.outputs.artifact-url }}
+        run: ./scripts/ui-summary.sh >> "$GITHUB_STEP_SUMMARY"

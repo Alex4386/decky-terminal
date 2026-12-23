@@ -1,0 +1,105 @@
+name: Steam screenshots
+
+# The plugin in real Steam with the released Decky Loader, before and after the change
+# (scripts/steam-screens.mjs, docs/TESTING.md). Fails when the plugin doesn't start or a
+# screen can't be opened; changed screens only show up in the pull request's comment.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steam-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  steam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build-zip
+      - name: Build the version before
+        id: base
+        # without it (e.g. it doesn't build any more) every screen counts as new
+        continue-on-error: true
+        run: ./scripts/build-zip-at.sh "$BASE" base.zip
+      # Steam's web views and runtime sandbox themselves with user namespaces
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Take the screenshots
+        run: node scripts/steam-screens.mjs --head out/decky-terminal.zip ${{ steps.base.outcome == 'success' && '--base base.zip' || '' }}
+      - name: Compare
+        if: ${{ !cancelled() }}
+        env:
+          IMAGES: https://raw.githubusercontent.com/${{ github.repository }}/ci-screenshots/pr-${{ github.event.number || 0 }}/${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/steam-compare.mjs out/steam-screens --images "$IMAGES" --commit "$SHA"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: steam-screenshots
+          path: out/steam-screens
+          if-no-files-found: ignore
+
+  # The only job that can write. It runs nothing from the pull request, only publishes its pictures.
+  # Pull requests from forks get no write access; their pictures are in the steam-screenshots artifact.
+  comment:
+    needs: steam
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    # one at a time: they share the ci-screenshots branch
+    concurrency:
+      group: ci-screenshots
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: steam-screenshots
+          path: screens
+      - name: Publish the pictures
+        run: |
+          remote="https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
+          git clone --quiet --depth 1 --branch ci-screenshots "$remote" site 2>/dev/null || git init --quiet site
+          cd site
+          rm -rf "pr-$PR" && mkdir -p "pr-$PR/$SHA"
+          for side in before after diff; do
+            if [ -d "../screens/$side" ]; then cp -r "../screens/$side" "pr-$PR/$SHA/"; fi
+          done
+          # a single commit, so old pictures don't pile up in the history
+          git checkout --quiet --orphan pictures
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'Screenshots of pull requests'
+          git push --quiet --force "$remote" HEAD:ci-screenshots
+      - name: Comment
+        run: |
+          id="$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- steam-screenshots -->"))) | .id' | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api --silent --method PATCH "repos/$REPO/issues/comments/$id" --field body=@screens/comment.md
+          else
+            gh api --silent --method POST "repos/$REPO/issues/$PR/comments" --field body=@screens/comment.md
+          fi

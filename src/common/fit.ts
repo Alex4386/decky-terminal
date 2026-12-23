@@ -1,0 +1,35 @@
+// type-only: node --test can't resolve the extensionless runtime import
+import type { Config } from './config';
+
+type LayoutConfig = Pick<Config, 'extra_keys' | 'handheld_mode'>;
+
+// Fullscreen hides the extra keys unless handheld mode keeps room for them.
+export const extraKeysShown = (config: LayoutConfig, fullScreen: boolean): boolean =>
+  config.extra_keys && (!fullScreen || config.handheld_mode);
+
+// Page height kept free below the top of the terminal, as a CSS length.
+export const pagePadding = (config: LayoutConfig, fullScreen: boolean): string => {
+  // header, or the "Exit fullscreen" button
+  const amount = fullScreen ? 7 : 11;
+  if (config.handheld_mode) {
+    // five 47px rows of the on-screen keyboard; bottom extra keys sit inside this area
+    return `calc(${amount - 2.5}em + ${47 * 5 + 3}px)`;
+  }
+  return `${amount + (extraKeysShown(config, fullScreen) ? 3 : 0)}em`;
+};
+
+// Turn FitAddon's proposed size into the size we resize xterm to.
+// The extra keys are subtracted by the page padding, except in handheld mode.
+export const terminalSize = (
+  proposed: { cols: number; rows: number },
+  fontSize: number,
+  fullScreen: boolean,
+  config: LayoutConfig,
+): { cols: number; rows: number } => {
+  const colOffset = Math.ceil(30 / fontSize);
+  const cols = fullScreen ? proposed.cols - colOffset : proposed.cols + colOffset;
+  let rows = fullScreen ? proposed.rows - 1 : proposed.rows;
+  if (extraKeysShown(config, fullScreen) && config.handheld_mode) rows -= 3;
+  // xterm.resize throws on non-positive sizes
+  return { cols: Math.max(2, cols), rows: Math.max(1, rows) };
+};

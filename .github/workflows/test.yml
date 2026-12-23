@@ -1,0 +1,64 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+  # release.yml runs the same checks before publishing
+  workflow_call:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-24.04-arm: aarch64 check for Steam Frame-class hardware (#21)
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          # node --test runs the .ts tests directly via built-in type stripping
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          # Decky Loader's backend build uses Python 3.14
+          python-version: '3.14'
+      # the persistent-session tests run tmux
+      - run: sudo apt-get update && sudo apt-get install -y tmux
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run build
+      - run: pnpm run test:frontend
+      - run: pnpm run test:backend
+
+      # Installable zip for on-device UI/UX testing (docs/TESTING.md)
+      - name: Build plugin zip
+        if: matrix.os == 'ubuntu-latest'
+        id: zip
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          pnpm run build-zip
+          echo "short_sha=${SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: decky-terminal-${{ steps.zip.outputs.short_sha }}
+          path: out/decky-terminal.zip
+          if-no-files-found: error
+
+  # the backend and the decky-terminal command outside Linux: other ioctls, socket credentials and ptys
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python3 -m unittest discover -s tests -t . -v

@@ -1,14 +1,23 @@
 {
   "name": "decky-terminal",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "type": "module",
   "description": "A long-awaited terminal plugin that turns your steamdeck into Linux battlestation.",
   "scripts": {
     "build": "rollup -c",
     "watch": "rollup -c -w",
     "local-deploy": "./.vscode/deploy.sh",
-    "build-zip": "./.vscode/build.sh",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build-zip": "./scripts/build-zip.sh",
+    "test": "node --test \"tests/frontend/*.test.ts\" && python3 -m unittest discover -s tests -t .",
+    "test:frontend": "node --test \"tests/frontend/*.test.ts\"",
+    "test:backend": "python3 -m unittest discover -s tests -t . -v",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ui-harness && tsc --noEmit -p tests/ui",
+    "ui:build": "rollup -c ui-harness/rollup.config.js",
+    "ui:serve": "node ui-harness/serve.mjs",
+    "test:ui": "pnpm run ui:build && playwright test",
+    "test:ui:update": "pnpm run ui:build && playwright test --update-snapshots",
+    "test:ui:docker": "./scripts/ui-tests.sh",
+    "test:ui:docker:update": "./scripts/ui-tests.sh --update-snapshots=changed"
   },
   "repository": {
     "type": "git",
@@ -28,23 +37,30 @@
   },
   "homepage": "https://github.com/Alex4386/decky-terminal#readme",
   "devDependencies": {
-    "@decky/rollup": "^1.0.1",
-    "@decky/ui": "^4.10.0",
-    "@rollup/plugin-node-resolve": "^16.0.0",
-    "@types/react": "18.3.3",
-    "@types/react-dom": "18.3.0",
-    "@types/webpack": "^5.28.5",
-    "rollup": "^4.22.5",
-    "typescript": "^5.6.2"
+    "@decky/rollup": "^1.0.2",
+    "@decky/ui": "^5.0.4",
+    "@playwright/test": "^1.66.1",
+    "@rollup/plugin-commonjs": "^29.1.2",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-replace": "^6.1.0",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "@types/node": "^22.15.3",
+    "@types/react": "19.1.1",
+    "@types/react-dom": "19.1.1",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "rollup": "^4.71.1",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@decky/api": "^1.1.2",
-    "@xterm/addon-attach": "^0.11.0",
-    "@xterm/addon-fit": "^0.10.0",
-    "@xterm/xterm": "^5.5.0",
-    "react-icons": "^4.12.0",
-    "rollup-plugin-import-css": "^3.3.1",
-    "tslib": "^2.7.0"
+    "@decky/api": "^1.2.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-unicode11": "0.9.0",
+    "@xterm/xterm": "^6.0.0",
+    "react-icons": "^5.7.0",
+    "tslib": "^2.9.1"
   },
   "pnpm": {
     "peerDependencyRules": {

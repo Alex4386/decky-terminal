@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match package.json version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG does not match package.json version v$version"
+            exit 1
+          fi
+
+  test:
+    needs: version
+    uses: ./.github/workflows/test.yml
+
+  ui:
+    needs: version
+    uses: ./.github/workflows/ui.yml
+
+  release:
+    needs: [test, ui]
+    runs-on: ubuntu-latest
+    steps:
+      # the zip built and checked by the test workflow's x64 leg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: decky-terminal-*
+          merge-multiple: true
+          path: out
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # a '-' suffix (v0.6.0-rc.1) is a release candidate for testers
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # written beforehand, as a draft or already published: keep its notes
+            gh release upload "$TAG" out/decky-terminal.zip --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false $prerelease
+          else
+            gh release create "$TAG" out/decky-terminal.zip \
+              --repo "$GITHUB_REPOSITORY" --title "Version ${TAG#v}" --generate-notes $prerelease
+          fi
