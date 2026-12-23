@@ -12,7 +12,7 @@ pnpm install
 pnpm typecheck
 pnpm build
 pnpm test             # frontend + backend
-pnpm test:frontend    # node --test tests/frontend/
+pnpm test:frontend    # node --test "tests/frontend/*.test.ts"
 pnpm test:backend     # python3 -m unittest discover -s tests -t . -v
 pnpm test:ui          # UI screenshots, layout checks and user flows in Chromium (not part of `pnpm test`)
 ```

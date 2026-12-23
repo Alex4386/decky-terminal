@@ -70,13 +70,8 @@ class PeerCredTest(unittest.TestCase):
         self.assertIn(pid, (os.getpid(), None))
 
     def test_not_a_unix_socket(self):
-        # never someone we let in
-        with socket.socket() as sock:
-            try:
-                _, uid = peer.peer_cred(sock)
-            except OSError:
-                return
-        self.assertFalse(api_server.peer_allowed(uid))
+        with socket.socket() as sock, self.assertRaises(OSError):
+            peer.peer_cred(sock)
 
 
 class APIServerTest(unittest.IsolatedAsyncioTestCase):

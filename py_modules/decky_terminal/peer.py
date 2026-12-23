@@ -7,9 +7,13 @@ import struct
 import sys
 from typing import Optional, Tuple
 
+NOBODY = 0xFFFFFFFF  # (uid_t)-1
+
 
 def peer_cred(sock: socket.socket) -> Tuple[Optional[int], int]:
     """(pid, uid) of the connected peer; the pid only where the platform tells. Raises OSError."""
+    if sock.family != socket.AF_UNIX:
+        raise _error(errno.ENOTSUP)
     if sys.platform.startswith("linux"):
         pid, uid, _ = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
         return pid, uid
@@ -19,9 +23,12 @@ def peer_cred(sock: socket.socket) -> Tuple[Optional[int], int]:
 
     libc = ctypes.CDLL(None, use_errno=True)
     if hasattr(libc, "getpeereid"):  # macOS and the BSDs
-        uid, gid = ctypes.c_uint32(), ctypes.c_uint32()
+        # not 0, which is root, in case it succeeds without filling them in
+        uid, gid = ctypes.c_uint32(NOBODY), ctypes.c_uint32(NOBODY)
         if libc.getpeereid(sock.fileno(), ctypes.byref(uid), ctypes.byref(gid)) != 0:
             raise _error(ctypes.get_errno())
+        if uid.value == NOBODY:
+            raise _error(errno.EINVAL)
         return _macos_pid(sock), uid.value
     if hasattr(libc, "getpeerucred"):  # illumos and Solaris
         libc.ucred_geteuid.argtypes = libc.ucred_getpid.argtypes = libc.ucred_free.argtypes = [ctypes.c_void_p]
