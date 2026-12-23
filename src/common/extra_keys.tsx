@@ -19,8 +19,9 @@ export const KeyCap: FC<{ keyId: ProfileKey }> = ({ keyId }) => {
   return icon ? <span role="img" aria-label={label} style={{ display: 'inline-flex', height: '1em', alignItems: 'center', verticalAlign: 'middle' }}>{icon}</span> : <>{label}</>;
 };
 
-// wide labels (PgUp, M-x, custom keys) grow instead of overflowing the 50px key
-export const keyCapStyle = { width: 'auto', minWidth: '50px', whiteSpace: 'nowrap' } as const;
+// wide labels (PgUp, M-x, custom keys) grow instead of overflowing the 50px key, and a row
+// that is too long scrolls instead of squeezing its keys
+export const keyCapStyle = { width: 'auto', minWidth: '50px', whiteSpace: 'nowrap', flexShrink: 0 } as const;
 
 interface Props {
   config: Config;
@@ -48,10 +49,10 @@ const ExtraKeys: FC<Props> = ({ config, modifiers, sendKey, sendCursor, sendSequ
       case 'fn':
         return <Fragment key={idx}>
           {openFunctionRow
-            ? <IconDialogButton onClick={() => setOpenFunctionRow(false)}><FaChevronCircleLeft /></IconDialogButton>
-            : <IconDialogButton onClick={() => setOpenFunctionRow(true)}>Fn</IconDialogButton>}
+            ? <IconDialogButton style={keyCapStyle} onClick={() => setOpenFunctionRow(false)}><FaChevronCircleLeft /></IconDialogButton>
+            : <IconDialogButton style={keyCapStyle} onClick={() => setOpenFunctionRow(true)}>Fn</IconDialogButton>}
           {openFunctionRow && FUNCTION_KEYS.map((seq, f) =>
-            <IconDialogButton key={f} onClick={() => sendKey(seq)}>F{f + 1}</IconDialogButton>)}
+            <IconDialogButton key={f} style={keyCapStyle} onClick={() => sendKey(seq)}>F{f + 1}</IconDialogButton>)}
         </Fragment>;
       case 'cursor':
         return <IconDialogButton

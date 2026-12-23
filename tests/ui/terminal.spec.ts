@@ -255,6 +255,21 @@ test('Fn in a profile unfolds F1-F12 and folds them again', async ({ page }) => 
   await expect(keys).toHaveCount(3);
 });
 
+test('a long row of extra keys scrolls sideways and keeps its keys whole', async ({ page }) => {
+  await openTerminal(page, { extra_keys: true, extra_keys_profiles: [{ name: 'Long', keys: [
+    'esc', 'fn', 'tab', 'ctrl', 'alt', 'left', 'up', 'down', 'right', 'home', 'end', 'pgup', 'pgdn', 'ctrl+c', 'ctrl+d',
+    'ctrl+r', 'ctrl+z', { label: 'Save & Quit', keys: ['esc', ':', 'w', 'q', 'enter'] }] }] });
+  const row = page.getByTestId('extra-keys');
+  await row.getByRole('button', { name: 'Fn', exact: true }).click();
+  const sizes = await row.evaluate((e) => ({
+    scrolls: e.scrollWidth > e.clientWidth, fits: e.getBoundingClientRect().right <= innerWidth,
+    narrow: [...e.querySelectorAll('button')].filter((b) => b.offsetWidth < 50 || b.scrollWidth > b.clientWidth).map((b) => b.textContent),
+  }));
+  expect(sizes).toEqual({ scrolls: true, fits: true, narrow: [] });
+  await row.getByRole('button', { name: 'Save & Quit' }).click();
+  await expect.poll(() => sentInput(page)).toEqual(['\x1b:wq\r']);
+});
+
 test('fullscreen button gives the terminal more rows, exit gives them back', async ({ page }) => {
   await openTerminal(page, { extra_keys: true });
   const normal = await lastResize(page);
