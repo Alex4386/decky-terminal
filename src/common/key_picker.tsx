@@ -14,7 +14,7 @@ const cap = (id: string) => ({ flex: id.length > 1 && !/^(ctrl\+|alt\+)?(f\d+|.)
 
 // On-screen keys with one-shot Shift/Ctrl/Alt; typing on a physical or Steam's keyboard presses
 // that key too, unless focus is on something outside the keyboard (a text field, OK, Cancel)
-const Keyboard: FC<{ onKey: (keyId: string) => void; withFn?: boolean }> = ({ onKey, withFn }) => {
+const Keyboard: FC<{ onKey: (keyId: string) => void }> = ({ onKey }) => {
   const [mods, setMods] = useState({ shift: false, ctrl: false, alt: false });
   const root = useRef<HTMLDivElement>(null);
   const onKeyRef = useRef(onKey);
@@ -77,7 +77,7 @@ const Keyboard: FC<{ onKey: (keyId: string) => void; withFn?: boolean }> = ({ on
           {r === 4 && modifier('shift', 'Shift')}
           {r === 5 && modifier('ctrl', 'Ctrl')}
           {r === 5 && modifier('alt', 'Alt')}
-          {keys.filter(([id]) => withFn || id !== 'fn').map((key) => {
+          {keys.map((key) => {
             const id = composeKeyId(key, mods);
             return <IconDialogButton key={key[0]} {...{ autoFocus: key[0] === 'esc' }} style={cap(key[0])} onClick={() => press(id)}><KeyCap keyId={id} /></IconDialogButton>;
           })}
@@ -122,7 +122,7 @@ const CustomKeyEditor: FC<Props> = ({ title, initial, onPick, closeModal }) => {
   );
 };
 
-// One key from the keyboard, a sticky Ctrl/Alt, or on to a custom key
+// One key from the keyboard, a special one (sticky Ctrl/Alt, Fn that unfolds F1-F12), or on to a custom key
 const KeyPicker: FC<Props> = ({ title, initial, onPick, closeModal }) => {
   const picked = useRef(false);
   const pick = (keyId: string) => {
@@ -135,11 +135,11 @@ const KeyPicker: FC<Props> = ({ title, initial, onPick, closeModal }) => {
   return (
     <ModalRoot bAllowFullSize closeModal={closeModal} onCancel={closeModal}>
       <DialogHeader>{title}</DialogHeader>
-      <DialogControlsSection><Keyboard withFn onKey={pick} /></DialogControlsSection>
+      <DialogControlsSection><Keyboard onKey={pick} /></DialogControlsSection>
       <DialogControlsSection>
-        <DialogControlsSectionHeader>Sticky Keys</DialogControlsSectionHeader>
+        <DialogControlsSectionHeader>Special Keys</DialogControlsSectionHeader>
         <Focusable flow-children="horizontal" style={row}>
-          {['ctrl', 'alt'].map((id) =>
+          {['ctrl', 'alt', 'fn'].map((id) =>
             <IconDialogButton key={id} style={keyCapStyle} onClick={() => pick(id)}><KeyCap keyId={id} /></IconDialogButton>)}
         </Focusable>
       </DialogControlsSection>

@@ -31,7 +31,7 @@ Settings page, full length: every section and row with its control.
 Extra Keys page: the toggle, the profile and its keys.
 
 ![Add Key picker](../tests/ui/__screenshots__/settings.spec.ts/settings-extra-keys-picker.png)
-"Add Key" keyboard with Shift, Ctrl and Alt, the sticky keys and Custom Key.
+"Add Key" keyboard with Shift, Ctrl and Alt, the special keys (sticky Ctrl and Alt, Fn for F1-F12) and Custom Key.
 
 ![Custom Key](../tests/ui/__screenshots__/settings.spec.ts/settings-extra-keys-custom.png)
 "Custom Key": the keys it sends and its label.

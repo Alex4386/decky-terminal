@@ -243,6 +243,18 @@ test('extra keys show the selected profile and send its keys', async ({ page }) 
   await expect.poll(() => sentInput(page)).toEqual(['\x1b', ':', '\x1bx', '\x1b[Z', '\x1b[15~', '\x1b[1;5A', ':wq\r', '\x18\x13\x1b[A', '\x03']);
 });
 
+test('Fn in a profile unfolds F1-F12 and folds them again', async ({ page }) => {
+  await openTerminal(page, { extra_keys: true, extra_keys_profiles: [{ name: 'Fn', keys: ['esc', 'fn', 'tab'] }] });
+  const keys = page.getByTestId('extra-keys').getByRole('button');
+  await expect(keys).toHaveCount(3);
+  await keys.filter({ hasText: /^Fn$/ }).click();
+  await expect(keys).toHaveCount(15);
+  await keys.filter({ hasText: /^F5$/ }).click();
+  await expect.poll(() => sentInput(page)).toEqual(['\x1b[15~']);
+  await keys.nth(1).click();
+  await expect(keys).toHaveCount(3);
+});
+
 test('fullscreen button gives the terminal more rows, exit gives them back', async ({ page }) => {
   await openTerminal(page, { extra_keys: true });
   const normal = await lastResize(page);

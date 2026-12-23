@@ -330,7 +330,7 @@ export const keyIdFromEvent = (e: KeyEventLike): string | undefined => {
 
 // Rows of the virtual keyboard keys are picked from: [id, shifted id]
 export const KEYBOARD_ROWS: readonly (readonly [string, string?])[][] = [
-  [['esc'], ...Array.from({ length: 12 }, (_, i) => [`f${i + 1}`] as [string]), ['fn']],
+  [['esc'], ...Array.from({ length: 12 }, (_, i) => [`f${i + 1}`] as [string])],
   [['`', '~'], ['1', '!'], ['2', '@'], ['3', '#'], ['4', '$'], ['5', '%'], ['6', '^'], ['7', '&'], ['8', '*'], ['9', '('], ['0', ')'], ['-', '_'], ['=', '+'], ['backspace']],
   [['tab', 'shift+tab'], ['q', 'Q'], ['w', 'W'], ['e', 'E'], ['r', 'R'], ['t', 'T'], ['y', 'Y'], ['u', 'U'], ['i', 'I'], ['o', 'O'], ['p', 'P'], ['[', '{'], [']', '}'], ['\\', '|']],
   [['a', 'A'], ['s', 'S'], ['d', 'D'], ['f', 'F'], ['g', 'G'], ['h', 'H'], ['j', 'J'], ['k', 'K'], ['l', 'L'], [';', ':'], ["'", '"'], ['enter']],
@@ -341,7 +341,6 @@ export const KEYBOARD_ROWS: readonly (readonly [string, string?])[][] = [
 // The key id a virtual-keyboard key adds with the picker's Shift/Ctrl/Alt
 export const composeKeyId = (key: readonly [string, string?], mods: { shift: boolean; ctrl: boolean; alt: boolean }): string => {
   const base = mods.shift && key[1] ? key[1] : key[0];
-  if (base === 'fn') return base;
   if (base.startsWith('shift+')) return (mods.alt ? 'alt+' : '') + base;
   const ctrl = mods.ctrl && ctrlApplies(base);
   return (ctrl ? 'ctrl+' : '') + (mods.alt ? 'alt+' : '') + (ctrl ? base.toLowerCase() : base);

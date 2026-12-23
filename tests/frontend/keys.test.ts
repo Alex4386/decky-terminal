@@ -207,7 +207,6 @@ test('composeKeyId applies the picker modifiers', () => {
   assert.equal(composeKeyId(['tab', 'shift+tab'], { ...none, shift: true, alt: true }), 'alt+shift+tab');
   assert.equal(composeKeyId(['esc'], { ...none, shift: true }), 'esc');
   assert.equal(composeKeyId(['f5'], { ...none, ctrl: true }), 'ctrl+f5');
-  assert.equal(composeKeyId(['fn'], { shift: true, ctrl: true, alt: true }), 'fn');
 });
 
 test('every virtual keyboard key is a valid key id with any modifiers', () => {

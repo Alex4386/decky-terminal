@@ -189,7 +189,7 @@ const profileAction = async (page: Page, name: string) => {
 };
 const menuItem = (page: Page, name: string) => page.getByRole('menu').getByRole('menuitem', { name, exact: true });
 const picker = (page: Page) => page.getByRole('dialog');
-// the keyboard; Sticky Keys below has its own Ctrl and Alt
+// the keyboard; Special Keys below has its own Ctrl and Alt
 const pickerKey = (page: Page, label: string) => picker(page).getByTestId('keyboard').getByRole('button', { name: label, exact: true });
 
 test('extra keys page: the keys from before profiles become the Migrated profile', async ({ page }) => {
@@ -265,9 +265,16 @@ test('extra keys page: the picker adds a key, Ctrl turns c into ^C', async ({ pa
 
   // a sticky modifier
   await page.getByTestId('add-key').click();
-  await picker(page).locator('.DialogControlsSection', { hasText: 'Sticky Keys' }).getByRole('button', { name: 'Alt', exact: true }).click();
+  const special = picker(page).locator('.DialogControlsSection', { hasText: 'Special Keys' });
+  await special.getByRole('button', { name: 'Alt', exact: true }).click();
   await expect(profileKeys(page).last()).toHaveText('Alt');
   expect((await lastSaved(page))!.extra_keys_profiles).toEqual([DEFAULT, migrated([...LEGACY_KEYS, 'ctrl+c', '|', 'alt'])]);
+
+  // the key that unfolds F1-F12
+  await page.getByTestId('add-key').click();
+  await special.getByRole('button', { name: 'Fn', exact: true }).click();
+  await expect(profileKeys(page).last()).toHaveText('Fn');
+  expect((await lastSaved(page))!.extra_keys_profiles).toEqual([DEFAULT, migrated([...LEGACY_KEYS, 'ctrl+c', '|', 'alt', 'fn'])]);
 });
 
 test('extra keys page: typing on a keyboard in the picker adds that key, Esc cancels', async ({ page }) => {
