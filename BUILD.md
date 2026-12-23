@@ -15,6 +15,6 @@ The backend is pure Python, so no Docker or Decky CLI is needed.
 Every CI run also uploads this zip as an artifact; see [docs/TESTING.md](./docs/TESTING.md).
 
 ## Releases
-Bump `version` in `package.json`, commit, and push a tag `v<version>` (for example `v1.0.0`, or `v1.0.0-rc.1` for a release candidate). `.github/workflows/release.yml` checks the tag matches `package.json`, runs the tests, and publishes a GitHub release with the zip. Versions with a `-` suffix are published as prereleases.
+Bump `version` in `package.json`, commit, and push a tag `v<version>` (for example `v0.6.0`, or `v0.6.0-rc.1` for a release candidate). `.github/workflows/release.yml` checks the tag matches `package.json`, runs the tests, and publishes a GitHub release with the zip. Versions with a `-` suffix are published as prereleases.
 
 The old Decky CLI scripts are still in `.vscode/` (`setup.sh`, `build.sh`, `deploy.sh`).

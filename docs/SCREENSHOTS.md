@@ -28,7 +28,13 @@ Settings page, full length: every section and row with its control.
 "Reset to defaults" confirmation dialog.
 
 ![Extra Keys page](../tests/ui/__screenshots__/settings.spec.ts/settings-extra-keys.png)
-Extra Keys page with two custom keys and their decoded sequences.
+Extra Keys page: the toggle, the profile and its keys.
+
+![Add Key picker](../tests/ui/__screenshots__/settings.spec.ts/settings-extra-keys-picker.png)
+"Add Key" keyboard with Shift, Ctrl and Alt, the sticky keys and Custom Key.
+
+![Custom Key](../tests/ui/__screenshots__/settings.spec.ts/settings-extra-keys-custom.png)
+"Custom Key": the keys it sends and its label.
 
 ## Terminal
 
@@ -39,10 +45,10 @@ Default terminal page: colored `ls`, Korean and emoji, a box-drawing TUI.
 Extra keys as a single row below the terminal.
 
 ![Menu](../tests/ui/__screenshots__/terminal.spec.ts/terminal-menu.png)
-The menu open over the left of the terminal: Ctrl, Alt, Esc, then the other soft keys.
+The menu drawer open over the left of the terminal: the terminal's status, PID and size, the terminals, Add Terminal and Settings.
 
 ![Nano and Tab keys](../tests/ui/__screenshots__/terminal.spec.ts/terminal-keys-nano-tab.png)
-Extra keys with Tab/Shift+Tab and the nano ^O/^X keys.
+The Migrated profile of a config from before profiles, with Tab/Shift+Tab and the nano ^O/^X keys.
 
 ![Fullscreen](../tests/ui/__screenshots__/terminal.spec.ts/terminal-fullscreen.png)
 Fullscreen: no header or extra keys, only the menu and "Exit fullscreen" buttons.

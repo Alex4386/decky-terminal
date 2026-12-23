@@ -51,8 +51,10 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 | `test_decky_terminal.py` | Config load/corrupt fallback/concurrent writes/reset, clean login environment, `-l` rule, create/remove/unload, bell event content |
 | `test_main.py` | `send_terminal_binary` latin-1 encoding and rejection |
 | `test_tmux.py` | Persistent sessions: off never runs tmux, plain pty without tmux, restore after shutdown, re-attach re-sends modes, removal kills the session, uninstall watchdog (most need tmux) |
-| `test_api_server.py` | Terminal API socket: private permissions, peer uid check, live toggle, fd adoption, bad requests, external terminal cap, off by default |
+| `test_api_server.py` | Terminal API: socket path per uid, private permissions, peer uid check, live toggle, spawn, list, kill, attach (replay, resize, several clients, slow client, persistent terminals), sharing a pty, bad requests, off by default; the `decky-terminal` command in a pty: attach, Ctrl+A keys, exit codes, terminal restored |
+| `test_wire.py` | Protobuf codec: round trip, malformed and unknown fields, same result as Google's `protobuf` when installed |
 | `test_common.py` | Config merge helper |
+| `test_loader_modules.py` | The backend imports only standard library modules the released Decky Loader binary has (#27) |
 | `test_antipatterns.py` | No plugin-owned WebSocket/HTTP server in `main.py`, `py_modules/` or `src/` (UNIX sockets allowed) |
 
 ### CI
@@ -61,13 +63,15 @@ Backend (`tests/test_*.py`, stdlib `unittest` with the `tests/stubs/decky.py` st
 runners: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm` (aarch64, #21). Each
 installs tmux on Python 3.14 and Node 24, then runs typecheck,
 build, and both test suites. The x86_64 leg also runs `pnpm build-zip` and
-uploads the zip as the artifact `decky-terminal-<short sha>`. A separate `ui`
-job runs the UI tests below.
+uploads the zip as the artifact `decky-terminal-<short sha>`.
+
+`.github/workflows/ui.yml` runs the UI tests below on pull requests and on pushes
+to `main`. It fails when a screenshot differs from its baseline.
 
 `.github/workflows/release.yml` runs on `v*.*.*` tags. It fails unless the tag
-is `v` + the `package.json` version, runs the same test workflow, and publishes
+is `v` + the `package.json` version, runs both workflows, and publishes
 a GitHub release with `decky-terminal.zip`. Versions with a `-` suffix
-(`v1.0.0-rc.1`) are published as prereleases.
+(`v0.6.0-rc.1`) are published as prereleases.
 
 ### UI tests
 
@@ -79,7 +83,8 @@ browser, so they run on their own.
 ```sh
 pnpm exec playwright install chromium   # once; or PLAYWRIGHT_CHROMIUM=/usr/bin/chromium
 pnpm test:ui                            # build the harness, run tests/ui/*.spec.ts
-pnpm test:ui:update                     # rewrite the screenshot baselines
+pnpm test:ui:docker                     # the same in the container CI uses
+pnpm test:ui:docker:update              # rewrite the screenshot baselines that changed
 ```
 
 **The harness** (`ui-harness/`) is a separate rollup build
@@ -128,15 +133,16 @@ pnpm ui:build && pnpm ui:serve     # http://127.0.0.1:4173/
 | `fullscreen` | `1` presses the fullscreen button once the terminal is connected |
 | `dfl` | `5` (default; Decky Loader 4) or `4` (Decky Loader 3): the `@decky/ui` flavour |
 | `navigation` | `missing`: `Navigation` is empty, as when `@decky/ui` failed to set it up |
+| `useparams` | `missing`: `@decky/ui` has no `useParams` (#24); the terminal is in the page's path instead |
 
 **Scenarios** (`tests/ui/`). Every test fails on a console error or page
 error.
 
 | File | Covers |
 |---|---|
-| `settings.spec.ts` | The 7 section headers in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description and control; a toggle, the shell dropdown, text and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; text and number fields save once, debounced, and right away when leaving the page); Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: add a key (its sequence spelled out), delete one, saved list |
-| `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one navigates, then closes the side menu; Add Terminal calls `create_terminal`, lists it and opens it through `Navigation` (#27; stays in the panel with `open_terminal_on_create` off); with `Navigation` empty it falls back to `Router`; a failing `create_terminal` shows a toast; removing a terminal drops it from the list; the title-bar cog opens settings |
-| `terminal.spec.ts` | Default page; extra keys bottom row; menu button at the top left (also in fullscreen), the menu drawer over the left of the terminal with Ctrl, Alt, Esc first and no resize when it opens or closes, drawer Ctrl then typed `c` -> `\x03` and Esc -> `\x1b` with extra keys off and the drawer still open, B (Esc in the mock) closes it and focus goes back to the terminal; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden; custom keys show up and send their sequence; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
+| `settings.spec.ts` | The section headers in order, each with its rows; every row of `settings_rows.ts` in order as a stock field with its description and control; a toggle, the shell dropdown and number fields write `append_config` with the right value (number fields drop `abc`, `0`, `-3`; they save once, debounced, and right away when leaving the page); the font dropdown lists `get_fonts` after Default and keeps a font that isn't installed; the font size buttons step and stop at 6 and 48; Reset to defaults reloads the defaults, Cancel keeps the config; Extra Keys page: old extra keys settings become the first profile, the toggle, a key's menu moves and removes it, the Add Key picker (Ctrl turns `c` into ^C, a typed key is added, Esc cancels), a custom key records on-screen and typed keys, takes a label and opens again with Edit, a new profile starts empty, duplicate, rename, switch and delete profiles, saved profiles load as saved |
+| `panel.spec.ts` | Side panel with an exited terminal and an external one ("(external)"); opening one navigates, then closes the side menu; Add Terminal calls `create_terminal`, lists it and opens it through `Navigation` (#27; stays in the panel with `open_terminal_on_create` off); with `Navigation` empty it falls back to `Router`; a failing `create_terminal`, or one that is never answered, shows a toast; removing a terminal drops it from the list; the title-bar cog opens settings |
+| `terminal.spec.ts` | Default page; extra keys bottom row; square menu button at the top left (also in fullscreen), the menu drawer over the left of the terminal with the terminal's status and no resize when it opens or closes, Add Terminal in the drawer creates and opens one terminal, B (Esc in the mock) closes it and focus goes back to the terminal; fullscreen (URL and button: more rows, then the old size back); nano/tab keys shown and hidden from old settings; custom keys from old settings show up and send their sequence; the selected profile's keys show up and send; soft Ctrl/Alt latch for one typed key and clear; window resize sends the new size; keyboard button and tapping the terminal click the hidden text field that opens Steam's keyboard, or only focus with `disable_virtual_keyboard`; OSC 0 title in the header; shell exited (input dropped), exit while fullscreen, terminal removed while open; Capture Terminal Input status button and Ctrl+Shift+F10; terminal not found; typing echoes; the mouse wheel sends SGR reports through our handler (guards the private xterm field it reads) |
 
 Layout checks on each terminal scenario: the terminal box is inside the
 viewport and above Game Mode's 40px button-hint footer; xterm isn't clipped on the right; the blank strip under the last row
@@ -159,24 +165,25 @@ extend `ui-harness/mocks/` minimally and keep it deterministic; don't change
 `docs/SCREENSHOTS.md` (checked by `docs.test.ts`).
 
 **Baselines** live in `tests/ui/__screenshots__/<spec file>/`. After an
-intended UI change run `pnpm test:ui:update`, look at the changed PNGs, and
+intended UI change run `pnpm test:ui:docker:update`, look at the changed PNGs, and
 commit them with the change. [SCREENSHOTS.md](./SCREENSHOTS.md) shows them
-all with a caption. Comparisons allow 1% of pixels to differ
-(anti-aliasing between machines). Text uses fixed fonts so glyphs don't depend
+all with a caption. They are made in a container with a fixed browser and
+fonts (`tests/ui/Dockerfile`, run by `scripts/ui-tests.sh`), where a comparison
+allows 50 pixels to differ, so a changed icon or word fails. Outside it, 1% may
+differ (fonts and anti-aliasing vary between machines): `pnpm test:ui` is fine
+for working on a page, but don't commit baselines from `pnpm test:ui:update`. Text uses fixed fonts so glyphs don't depend
 on what the machine prefers: the harness sets `font_family` to
 `DejaVu Sans Mono, WenQuanYi Zen Hei Mono, Noto Color Emoji` unless a scenario
 overrides it, and the UI falls back from Motiva Sans to Arial (Liberation Sans).
-CI installs `fonts-dejavu-core fonts-liberation fonts-wqy-zenhei
-fonts-noto-color-emoji`; install the same locally before updating baselines.
-If CI still differs (different FreeType/fontconfig), download its
-`*-actual.png` files from the artifact, check them, and commit those.
+Without Docker, download the `*-actual.png` files from the CI artifact, check
+them, and commit those.
 
 **CI artifacts.** The `ui` job always uploads `ui-screenshots`, with
 `playwright-report/` (open `index.html`: each test with its screenshot, and
 expected/actual/diff images on failure) and `test-results/` (the final
 screenshot of every test). Reviewers can see how a PR's pages look there
 without a Deck. The job summary lists the screenshots that differ from their
-baseline.
+baseline and links the artifact.
 
 **What the mocks can't tell you.** They approximate Steam's styles, not copy
 them: fonts, spacing, focus rings and controller navigation differ, the
@@ -218,7 +225,7 @@ CEF can only be checked on a device. The rollout goes in stages:
      `decky-terminal-<short sha>` artifact, and unzip it once (GitHub wraps it)
      to get `decky-terminal.zip`.
    - A release candidate: download `decky-terminal.zip` from a GitHub
-     prerelease (`v1.0.0-rc.N`).
+     prerelease (`v0.6.0-rc.N`).
    - On the Deck, enable Decky's developer mode, then Decky settings >
      Developer > Install Plugin from ZIP File. Or copy the unzipped
      `Decky Terminal` folder into `~/homebrew/plugins/` and restart Decky.
@@ -276,14 +283,14 @@ tick them.
 - [ ] `disable_virtual_keyboard`: tapping the terminal or the keyboard button doesn't open the OSK.
 - [ ] Reload the plugin (or update it) with a terminal open: the page shows "Shell exited" and does not loop reconnecting; shells were stopped (no orphaned shells in `ps`).
 - [ ] Sleep and resume the Deck with a terminal open: it keeps working; the screen is not drawn twice.
-- [ ] Settings page: sections Shell, Appearance, Input, Extra Keys, Behavior, Experimental in that order, each a title only; descriptions are one plain sentence.
+- [ ] Settings page: sections Shell, Appearance, Input, Behavior, Experimental in that order, each a title only; descriptions are one plain sentence. Number fields and the Reset button sit in their row like Steam's own settings.
 - [ ] Settings > Reset to defaults: asks for confirmation, then every row shows its default.
 
 ### Regression: #9 font, #11 modifiers, #20 paste, #24 route
 
-- [ ] #9: set `font_family` to a font with spaces (for example `Noto Sans Mono`); the terminal uses it. An empty value uses Hack / DejaVu Sans Mono / Noto Sans Mono.
-- [ ] #11: soft Ctrl then `c` sends ^C; soft Alt then `b` moves back a word in bash; both release after one key. Custom keys from the Extra Keys page work.
-- [ ] #20: the OSK Paste button / Ctrl+V pastes the clipboard. With `disable_ctrl_v_paste` on, Ctrl+V sends `^V` instead (check with `cat -v`).
+- [ ] #9: pick a font with spaces (for example `Noto Sans Mono`) from the Font dropdown; the terminal uses it. Default uses Hack / DejaVu Sans Mono / Noto Sans Mono.
+- [ ] #11: soft Ctrl then `c` sends ^C; soft Alt then `b` moves back a word in bash; both release after one key. Keys added on the Extra Keys page work.
+- [ ] #20: the OSK Paste button / Ctrl+V pastes the clipboard. With Alternate Paste Handler off, Ctrl+V sends `^V` instead (check with `cat -v`).
 - [ ] #24: opening a terminal from the side panel and from a bell toast lands on the right terminal on the current Steam client (no TypeError in the console).
 
 ### Login shell and environment (`default_shell`, `login_shell`, `clean_environment`, `use_display`)
@@ -296,19 +303,27 @@ tick them.
 
 ### Fonts and display (`font_family`, `font_size`, `scrollback`, `unicode11_widths`)
 
-- [ ] `font_size`: changing it resizes text and refits; clearing it uses the default.
+- [ ] `font_family`: the Font dropdown lists Default and the monospace fonts installed on the Deck, including ones in `~/.local/share/fonts` (compare with `fc-list :spacing=mono family`); a font set by hand in `config.json` that isn't installed stays selected.
+- [ ] `font_size`: the buttons next to the font resize text and the terminal refits; they stop at 6 and 48.
 - [ ] `scrollback`: with 100, `seq 1000` keeps about 100 lines of history; clearing the field falls back to 5000.
 - [ ] `unicode11_widths`: emoji and wide symbols in a prompt or TUI don't misalign the cursor.
 
-### Extra keys (`extra_keys`, `extra_keys_tab`, `extra_keys_nano`, `custom_keys`)
+### Extra keys (`extra_keys`, `extra_keys_profiles`, `extra_keys_profile`)
 
-- [ ] `extra_keys_tab` off: Tab and Shift+Tab are gone, Esc stays; on (default): both back.
-- [ ] `extra_keys_nano` on: ^O and ^X appear after ^Z; in nano they save and exit; soft Alt then ^X sends `\e^X` and releases (check with `cat -v`).
-- [ ] The row under the terminal looks the same as 0.5.x.
+- [ ] Fresh install: one profile, Default (Esc, →|, Ctrl, Alt, arrows).
+- [ ] Upgrade from 0.5.x with extra keys on, Tab off, nano on and a custom key: profiles Default and Migrated, Migrated selected with the same keys in the same order; the row under the terminal looks the same as 0.5.x. Turning a setting on later doesn't add another Migrated profile.
+- [ ] Extra Keys page: the toggle shows and hides the row; A on a key opens Edit / Move Left / Move Right / Remove and the row under the terminal follows.
+- [ ] Add Key: the on-screen keyboard is reachable with the d-pad; Shift, Ctrl and Alt latch and relabel the keys (Ctrl then `c` adds ^C); Sticky Keys adds Ctrl/Alt; typing a key on a physical keyboard adds it; B closes it without adding.
+- [ ] Custom Key (in Add Key): the d-pad goes from the keyboard to Label and Save; keys record in order from the on-screen keyboard and a physical one (Enter records Enter, not the focused key); the button at the end of the recorded keys takes the last one off; an empty Label uses the keys as the label. A key with Esc `:` `w` `q` Enter saves and quits vim.
+- [ ] Edit: a plain key is replaced by the one picked; a custom key opens with its keys and label, also one from 0.5.x custom keys.
+- [ ] Profiles: + makes an empty one with the name you give; ⋯ has Rename, Duplicate and Delete (disabled for the last profile); switch from the Profile dropdown; the terminal shows the selected profile's keys; profiles survive a plugin reload.
+- [ ] In nano, ^O and ^X from a profile save and exit; soft Alt then ^X sends `\e^X` and releases (check with `cat -v`).
 - [ ] F1-F4 work in `mc`/`htop`/nano help; F5-F12 unchanged.
 - [ ] Arrows work in the shell and in vim/less/htop (application cursor mode).
 - [ ] Ctrl+Left sends `\e[1;5D`, Alt+F5 `\e[15;3~` (check with `cat -v`); Esc, Tab, Shift+Tab (`\e[Z`), ^C/^D/^R/^Z and custom keys take the one-shot Ctrl/Alt and release it.
-- [ ] Menu (#13): the button at the top left (and left of "Exit fullscreen") opens a column over the left of the terminal; the terminal doesn't resize (`tput cols; tput lines` unchanged). With the OSK open (and with handheld mode on and off) the menu button and the drawer keys stay reachable and aren't covered; soft Ctrl then a key from the OSK sends the chord; B and the menu button close it and the terminal gets focus back; d-pad focus moves between the drawer and the header. Works with `extra_keys` off.
+- [ ] Menu (#13): the square button at the top left (and left of "Exit fullscreen") slides a drawer out over the left of the terminal; the terminal doesn't resize (`tput cols; tput lines` unchanged). It shows Status (Running, or Exited with the code), PID and Size (matches `tput cols; tput lines`); the terminal list marks the current one and opens another; Add Terminal opens a new one; Settings opens the settings page. With the OSK open (and with handheld mode on and off) the menu button stays reachable; B, tapping the terminal and the menu button close it and the terminal gets focus back; d-pad focus moves between the drawer and the header. Works with `extra_keys` off.
+- [ ] ☰ (the Menu button) opens and closes the menu on the first press, with input captured or not; the footer shows "☰ Menu" while the terminal page is shown, and typing on a physical keyboard still reaches the shell.
+- [ ] With input captured and Gamepad Keys on, the footer shows A Enter, B Esc, X Backspace, Y Space; after holding B it shows A Select, B Back again.
 - [ ] Inside vim/neovim/tmux (focus reporting on): tapping soft Ctrl/Alt then a key still applies the modifier.
 - [ ] Handheld mode + extra keys: 3 rows are taken off only when both are on; check the bottom keys aren't covered by the OSK.
 
@@ -363,11 +378,16 @@ With a USB or Bluetooth keyboard:
 
 ### Terminal API (`external_api`, experimental)
 
-- [ ] Off: no socket at `/run/user/1000/decky-terminal/api.sock`.
-- [ ] On: the socket appears (directory 0700, socket 0600) without restarting; copy `scripts/decky_terminal_attach.py` from the repo to the Deck (it is not in the plugin zip), then `python3 decky_terminal_attach.py --title demo -- htop` shows "demo (external)" in the side panel and it works (input, resize, Ctrl+C).
-- [ ] `decky_terminal_attach.py --list` lists terminals.
-- [ ] Quitting htop ends the external terminal with `[process exited]`; removing it from the side panel sends the process SIGHUP.
-- [ ] Turning the setting off stops new attaches; unloading the plugin closes the socket.
+- [ ] Off: no `/run/user/$(id -u)/decky-terminal.sock` and no `~/.local/bin/decky-terminal`.
+- [ ] On: both appear without restarting (socket 0600). Turning it off removes both and disconnects attached clients; their terminals keep running.
+- [ ] On a system where the user isn't uid 1000 (e.g. some CachyOS installs): the same, with that uid in the path.
+- [ ] Over SSH, `decky-terminal spawn vim`: vim fills the window and follows its resizes; Ctrl+A D detaches and leaves the SSH shell clean (echo, cursor, mouse, colors). `decky-terminal ls` lists it, `decky-terminal attach` shows vim as it was.
+- [ ] With the same terminal open in Game Mode: typing on either side shows on both; after detaching, the page is back at its own size.
+- [ ] Ctrl+A A moves to the start of the line in bash. No stray characters are typed into the shell after attaching to a terminal where vim ran.
+- [ ] Attaching to a persistent terminal works the same (`persistent_sessions`).
+- [ ] The side panel, while open, follows `decky-terminal spawn -d` and `kill`.
+- [ ] `decky-terminal share -t demo htop` shows "demo (external)" in the side panel and it works (input, resize, Ctrl+C). Quitting htop ends it with `[process exited]`; removing it from the side panel sends the process SIGHUP.
+- [ ] Uninstalling the plugin removes `~/.local/bin/decky-terminal`.
 
 ### aarch64 (#21)
 
