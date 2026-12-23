@@ -655,7 +655,9 @@ const Terminal: FC = () => {
   }
 
   const startFullScreen = () => {
-    if (!shellEndedRef.current) setFullScreen(true);
+    if (shellEndedRef.current) return;
+    setFullScreen(true);
+    setFocusToTerminal();
   }
 
   // refocus = false when the menu leaves this page (another terminal, Settings)
@@ -759,7 +761,7 @@ const Terminal: FC = () => {
             </div>
           </Focusable> : <Focusable style={{ display: 'flex', gap: '0.5rem' }}>
             {menuButton}
-            <DialogButton style={{ minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={() => setFullScreen(false)}>Exit fullscreen</DialogButton>
+            <DialogButton style={{ minHeight: '28px', padding: '2px 8px', fontSize: '12px' }} onClick={() => { setFullScreen(false); setFocusToTerminal(); }}>Exit fullscreen</DialogButton>
           </Focusable>
         }
         

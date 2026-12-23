@@ -283,6 +283,35 @@ class APIServerTest(unittest.IsolatedAsyncioTestCase):
             await self.read_until(connection, b"never")
         self.assertEqual(ended.exception.args, ("output",))
 
+    async def test_only_answered_queries_are_left_out_of_a_replay(self):
+        terminal_id = await self.spawn("sh", "-c", r"stty raw -echo; printf 'a\033[cb'; read x; printf 'c\033[6nd'; sleep 60")
+        terminal = self.dt.get_terminal(terminal_id)
+        await wait_for(lambda: terminal._replay.endswith(b"b"))
+        # nobody was there to answer the first one yet
+        connection = await self.attach(terminal_id)
+        self.assertTrue((await self.read_until(connection, b"b")).endswith(b"a\x1b[cb"))
+        connection.send(input=b"\n")
+        await self.read_until(connection, b"d")
+        connection.sock.close()
+        await wait_for(lambda: not terminal.viewers)
+        connection = await self.attach(terminal_id)
+        self.assertTrue((await self.read_until(connection, b"d")).endswith(b"abcd"))
+        # the page too
+        await self.dt.subscribe(terminal_id)
+        await terminal.send_current_buffer()
+        await wait_for(lambda: output_of(terminal_id) == "\x1bcabcd")
+
+    async def test_a_replay_only_has_the_last_focus_mode(self):
+        on, off = b"\x1b[?1004h", b"\x1b[?1004l"
+        for output, expected in (
+            (b"plain", b"plain"),
+            (b"a" + on + b"b" + off + b"c", b"ab" + off + b"c"),
+            (b"a" + on + b"b" + off + b"c" + on + b"d", b"abc" + on + b"d"),
+        ):
+            terminal = terminal_module.Terminal("focus", ["true"], env={}, cwd="/")
+            terminal._replay += output
+            self.assertEqual(terminal._replay_output(), expected)
+
     async def test_slow_client_gets_a_fresh_replay(self):
         terminal_id = await self.spawn("sh", "-c", "read x; seq 1 400000; echo finished; sleep 60")
         terminal = self.dt.get_terminal(terminal_id)

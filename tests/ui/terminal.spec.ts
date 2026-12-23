@@ -250,8 +250,11 @@ test('fullscreen button gives the terminal more rows, exit gives them back', asy
   await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
   await expect(page.getByTestId('extra-keys')).toHaveCount(0);
   await expect.poll(async () => (await lastResize(page)).rows).toBeGreaterThan(normal.rows);
+  // typing goes on in the terminal
+  await expect.poll(() => terminalFocused(page)).toBe(true);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
   await expect(page.getByTestId('extra-keys')).toBeVisible();
+  await expect.poll(() => terminalFocused(page)).toBe(true);
   await expect.poll(() => lastResize(page)).toEqual(normal);
 });
 

@@ -35,6 +35,8 @@ QUERY = re.compile(
     rb"|\x1bP[$+]q[^\x1b\x07]*(?:\x1b\\|\x07)"
     rb"|\x1b\]\d+(?:;\d+)?;\?(?:\x1b\\|\x07)"
 )
+# Focus reports on or off
+FOCUS_MODE = re.compile(rb"(\x1b\[\?1004[hl])")
 # The answers to those
 REPORT = re.compile(
     rb"(?:\x1b\[[?>=]?[\d;]*[cRn]|\x1b\[\??[\d;]*\$y|\x1b\[\?\d*u|\x1b\[[\d;]+t"
@@ -208,6 +210,8 @@ class Terminal:
         self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._scanner = OutputScanner()
         self._replay = bytearray()
+        # how much of it a page or client has already had, and answered the queries in
+        self._replay_seen = 0
         self._pending_out: List[str] = []
         self._out_event = asyncio.Event()
         self._write_buffer = bytearray()
@@ -462,8 +466,12 @@ class Terminal:
         # tmux repaints a reattached view itself
         if not self.persistent:
             self._replay += chunk
-            if len(self._replay) > REPLAY_LIMIT:
-                del self._replay[: len(self._replay) - REPLAY_LIMIT]
+            if self.is_subscribed or self.viewers:
+                self._replay_seen = len(self._replay)
+            excess = len(self._replay) - REPLAY_LIMIT
+            if excess > 0:
+                del self._replay[:excess]
+                self._replay_seen = max(self._replay_seen - excess, 0)
 
         text = self._decoder.decode(chunk)
         if text:
@@ -523,11 +531,19 @@ class Terminal:
             if not self.completed and not self._closing:
                 await self._reattach()  # see send_current_buffer
             return CLEAR
-        data = bytes(self._replay)
-        if len(data) >= REPLAY_LIMIT:
+        data = self._replay_output()
+        if len(self._replay) >= REPLAY_LIMIT:
             # the cut can be inside a character or a sequence
             data = data[data.find(b"\n") + 1:]
-        return CLEAR + QUERY.sub(b"", data)
+        return CLEAR + data
+
+    def _replay_output(self) -> bytes:
+        seen, self._replay_seen = self._replay_seen, len(self._replay)
+        # a program that asked while nobody was looking still waits for its answer
+        data = QUERY.sub(b"", bytes(self._replay[:seen])) + bytes(self._replay[seen:])
+        # turning focus reports on sends one: only do what the last program left them at
+        *before, last = FOCUS_MODE.split(data)
+        return b"".join(before[::2]) + (before[-1] if before else b"") + last
 
     async def send_current_buffer(self):
         if not self.is_subscribed:
@@ -546,7 +562,7 @@ class Terminal:
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         # pending live output is already in the replay; sending both would duplicate it.
         # RIS first: live output already sent since the view attached is in it too.
-        self._pending_out[:] = [RESET + decoder.decode(bytes(self._replay))]
+        self._pending_out[:] = [RESET + decoder.decode(self._replay_output())]
         self._out_event.set()
 
     # SERIALIZE ============================================
