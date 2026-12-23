@@ -413,3 +413,11 @@ test('extra keys page: saved profiles load as saved', async ({ page }) => {
   // the old custom keys are not read once there are profiles
   await expect(profileKeys(page)).toHaveText(['Esc', ':', 'M-x', 'F5']);
 });
+
+test('acknowledgement page: projects, source code and contributors', async ({ page }) => {
+  await page.goto(harnessUrl('settings'));
+  await page.getByRole('button', { name: 'Acknowledgement', exact: true }).click();
+  await expect(page.getByRole('listitem')).toHaveText([/^Xterm\.js/, /^Alex4386/, /^Gadgetoid/, /^jadaml/]);
+  await expect(page.getByTestId('source-qr')).toBeVisible();
+  await expect(page).toHaveScreenshot('settings-acknowledgement.png');
+});

@@ -36,6 +36,9 @@ Extra Keys page: the toggle, the profile and its keys.
 ![Custom Key](../tests/ui/__screenshots__/settings.spec.ts/settings-extra-keys-custom.png)
 "Custom Key": the keys it sends and its label.
 
+![Acknowledgement page](../tests/ui/__screenshots__/settings.spec.ts/settings-acknowledgement.png)
+Acknowledgement page.
+
 ## Terminal
 
 ![Terminal, default](../tests/ui/__screenshots__/terminal.spec.ts/terminal-default.png)

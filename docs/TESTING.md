@@ -132,7 +132,7 @@ pnpm ui:build && pnpm ui:serve     # http://127.0.0.1:4173/
 
 | URL parameter | Values |
 |---|---|
-| `page` | `settings` (default), `extrakeys`, `terminal`, `panel` |
+| `page` | `settings` (default), `extrakeys`, `acknowledgement`, `terminal`, `panel` |
 | `config` | URL-encoded JSON merged into `config.json`, e.g. `{"extra_keys":true,"handheld_mode":true}` |
 | `terminal` | `running` (default), `exited`, `missing` |
 | `fullscreen` | `1` presses the fullscreen button once the terminal is connected |

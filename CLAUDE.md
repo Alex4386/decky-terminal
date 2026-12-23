@@ -12,7 +12,7 @@
 
 - Don't invent design: use Steam / `@decky/ui` system conventions.
 - No meta, how-it-works, dependency, history, credit or instruction text in
-  user-facing UI.
+  user-facing UI, except the Acknowledgement page.
 - Never label features by where they came from (UI, data, README,
   CHANGELOG, docs, tests, comments).
 - Don't change layout or sizing values tested on a device (e.g. handheld
