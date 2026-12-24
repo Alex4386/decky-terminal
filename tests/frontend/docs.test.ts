@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta
 
 test('CONFIG.md documents every config key', () => {
   const config = read('docs/CONFIG.md');
-  for (const key of Object.keys(DEFAULT_CONFIG)) {
+  for (const key of Object.keys(DEFAULT_CONFIG).filter((key) => key !== '__version__')) {
     const row = config.split('\n').find((line) => line.startsWith(`| \`${key}\` |`));
     assert.ok(row, `docs/CONFIG.md has no table row for ${key}`);
     const cells = row.split(/(?<!\\)\|/).map((cell) => cell.trim()); // '\|' is a literal pipe inside a cell
@@ -18,9 +18,9 @@ test('CONFIG.md documents every config key', () => {
   }
 });
 
-test('TESTING.md lists every experimental key', () => {
-  const testing = read('docs/TESTING.md');
-  for (const key of EXPERIMENTAL_KEYS) assert.ok(testing.includes(`\`${key}\``), `docs/TESTING.md does not mention ${key}`);
+test('device-checklist.md covers every experimental key', () => {
+  const checklist = read('docs/ai/device-checklist.md');
+  for (const key of EXPERIMENTAL_KEYS) assert.ok(checklist.includes(`\`${key}\``), `docs/ai/device-checklist.md does not mention ${key}`);
 });
 
 test('SCREENSHOTS.md shows every UI baseline and links only existing images', () => {

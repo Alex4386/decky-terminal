@@ -1,18 +1,7 @@
 # Screenshots
 
-Every UI test baseline, so you can see how the pages look without a Deck.
-They come from the browser harness (`ui-harness/`, see
-[TESTING.md](./TESTING.md#ui-tests)): the real pages from `src/` in Chromium
-at the Steam Deck's 1280x800, with Steam's UI approximated by mocks (fonts,
-focus rings and the on-screen keyboard differ from Game Mode).
-
-- Regenerate after an intended UI change: `pnpm test:ui:update`, then look at
-  the changed PNGs before committing them.
-- Real Steam captures from a device: `node scripts/steam-screenshot.mjs`
-  (see [TESTING.md](./TESTING.md#ui-tests), "Real Steam screenshots").
-
-`tests/frontend/docs.test.ts` fails if a baseline is missing here or a link
-below points to a missing file.
+These are taken by the UI tests with a mock of Steam's UI, so fonts and focus look different on a device.
+To update them, see [TESTING.md](./TESTING.md#ui-tests).
 
 ## Side panel
 

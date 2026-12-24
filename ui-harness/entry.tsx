@@ -3,6 +3,8 @@
 //   &config=<url-encoded JSON merged into config.json>
 //   &terminal=running|exited|missing   (page=terminal)
 //   &useparams=missing                (page=terminal: @decky/ui without useParams)
+//   &dfl=4|5                          (@decky/ui of Decky Loader 3 or 4, default 5)
+//   &navigation=missing               (Navigation is empty)
 //   &fullscreen=1                      (page=terminal: press the fullscreen button once loaded)
 import "./globals";
 import { createRoot } from "react-dom/client";
@@ -17,7 +19,7 @@ import SidePanel, { TitleView } from "../src/panel";
 const params = new URLSearchParams(location.search);
 const page = params.get('page') ?? 'settings';
 
-// Fixed fonts for the terminal so glyph widths don't depend on what the machine prefers (see docs/TESTING.md)
+// Fixed fonts for the terminal so glyph widths don't depend on what the machine prefers (see docs/ai/testing.md)
 backend.config = {
   font_family: 'DejaVu Sans Mono, WenQuanYi Zen Hei Mono, Noto Color Emoji',
   // a config from before profiles: its keys must turn into the first profile
