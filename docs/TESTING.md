@@ -35,7 +35,7 @@ stripping; tested modules must not import `@decky/*` or React):
 | File | Covers |
 |---|---|
 | `config.test.ts` | `withDefaults`: junk input, wrong types, enum fallbacks, experimental keys default off |
-| `docs.test.ts` | README's configuration table has a row for every config key with the right default and experimental flag; this file lists every experimental key; `docs/SCREENSHOTS.md` shows every UI baseline and links no missing image |
+| `docs.test.ts` | `docs/CONFIG.md` has a row for every config key with the right default and experimental flag; this file lists every experimental key; `docs/SCREENSHOTS.md` shows every UI baseline and links no missing image |
 | `fit.test.ts` | Terminal size and page padding for every extra-keys, handheld and fullscreen combination |
 | `focus.test.ts` | "Is the user looking at this terminal" check used to skip bell toasts |
 | `font.test.ts` | Font family quoting (#9) |
@@ -275,7 +275,7 @@ CEF can only be checked on a device. The rollout goes in stages:
 4. **Graduating a feature.** A feature leaves Experimental (its key is removed
    from `EXPERIMENTAL_KEYS` and its default may flip) only after its checklist
    section below passes on a device, with no open regressions. Update the
-   README table and CHANGELOG in the same change.
+   `docs/CONFIG.md` and CHANGELOG in the same change.
 5. **Resetting.** Settings > "Reset to defaults" restores every default,
    including custom keys. If the UI won't load, delete `config.json` in the
    plugin's settings directory: `~/homebrew/settings/<plugin folder>/config.json`,

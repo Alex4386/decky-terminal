@@ -2,7 +2,7 @@
 
 ## 0.6.0
 
-Settings keys are listed in the README's [Configuration](./README.md#configuration) table. Experimental settings are off by default.
+Settings keys are listed in [docs/CONFIG.md](./docs/CONFIG.md). Experimental settings are off by default.
 
 ### Fixed issues
 

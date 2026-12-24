@@ -5,11 +5,11 @@ import { DEFAULT_CONFIG, EXPERIMENTAL_KEYS } from '../../src/common/config.ts';
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('README configuration table documents every config key', () => {
-  const readme = read('README.md');
+test('CONFIG.md documents every config key', () => {
+  const config = read('docs/CONFIG.md');
   for (const key of Object.keys(DEFAULT_CONFIG)) {
-    const row = readme.split('\n').find((line) => line.startsWith(`| \`${key}\` |`));
-    assert.ok(row, `README.md has no table row for ${key}`);
+    const row = config.split('\n').find((line) => line.startsWith(`| \`${key}\` |`));
+    assert.ok(row, `docs/CONFIG.md has no table row for ${key}`);
     const cells = row.split(/(?<!\\)\|/).map((cell) => cell.trim()); // '\|' is a literal pipe inside a cell
     const value = DEFAULT_CONFIG[key as keyof typeof DEFAULT_CONFIG];
     assert.equal(cells[3], `\`${value === '' || typeof value !== 'string' ? JSON.stringify(value) : value}\``, `default column for ${key}`);
